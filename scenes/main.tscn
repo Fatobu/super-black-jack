@@ -1,6 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/plaques.gd" id="2_plaques"]
+[ext_resource type="Script" path="res://scripts/game_state.gd" id="3_state"]
 
 [sub_resource type="StandardMaterial3D" id="mat_felt"]
 albedo_color = Color(0.0902, 0.3137, 0.2275, 1)
@@ -64,13 +66,13 @@ volumetric_fog_albedo = Color(0.8471, 0.7686, 0.6275, 1)
 volumetric_fog_length = 16.0
 
 [sub_resource type="BoxMesh" id="box_1"]
-size = Vector3(5.2, 0.2, 4.4)
+size = Vector3(5.2, 0.2, 4.7)
 
 [sub_resource type="BoxMesh" id="box_2"]
-size = Vector3(0.2, 0.36, 4.8)
+size = Vector3(0.2, 0.36, 5.1)
 
 [sub_resource type="BoxMesh" id="box_3"]
-size = Vector3(0.2, 0.36, 4.8)
+size = Vector3(0.2, 0.36, 5.1)
 
 [sub_resource type="BoxMesh" id="box_4"]
 size = Vector3(5.2, 0.36, 0.2)
@@ -162,9 +164,9 @@ border_width_bottom = 2
 border_color = Color(0.2902, 0.2275, 0.3843, 1)
 
 [sub_resource type="StyleBoxFlat" id="ui_btn"]
-content_margin_left = 16.0
+content_margin_left = 10.0
 content_margin_top = 6.0
-content_margin_right = 16.0
+content_margin_right = 10.0
 content_margin_bottom = 6.0
 bg_color = Color(0.2275, 0.1765, 0.302, 1)
 border_width_left = 2
@@ -174,9 +176,9 @@ border_width_bottom = 2
 border_color = Color(0.4784, 0.3882, 0.6, 1)
 
 [sub_resource type="StyleBoxFlat" id="ui_btn_hover"]
-content_margin_left = 16.0
+content_margin_left = 10.0
 content_margin_top = 6.0
-content_margin_right = 16.0
+content_margin_right = 10.0
 content_margin_bottom = 6.0
 bg_color = Color(0.2902, 0.2275, 0.3843, 1)
 border_width_left = 2
@@ -186,9 +188,9 @@ border_width_bottom = 2
 border_color = Color(0.9412, 0.7216, 0.2902, 1)
 
 [sub_resource type="StyleBoxFlat" id="ui_btn_pressed"]
-content_margin_left = 16.0
+content_margin_left = 10.0
 content_margin_top = 6.0
-content_margin_right = 16.0
+content_margin_right = 10.0
 content_margin_bottom = 6.0
 bg_color = Color(0.5412, 0.3529, 0.0902, 1)
 border_width_left = 2
@@ -198,9 +200,9 @@ border_width_bottom = 2
 border_color = Color(0.9412, 0.7216, 0.2902, 1)
 
 [sub_resource type="StyleBoxFlat" id="ui_btn_disabled"]
-content_margin_left = 16.0
+content_margin_left = 10.0
 content_margin_top = 6.0
-content_margin_right = 16.0
+content_margin_right = 10.0
 content_margin_bottom = 6.0
 bg_color = Color(0.1686, 0.1294, 0.2196, 1)
 border_width_left = 2
@@ -217,6 +219,7 @@ bg_color = Color(0.9412, 0.7216, 0.2902, 1)
 
 [sub_resource type="Theme" id="ui_theme"]
 default_font_size = 20
+Button/font_sizes/font_size = 18
 Button/colors/font_color = Color(0.9373, 0.902, 0.8235, 1)
 Button/colors/font_disabled_color = Color(0.6627, 0.6078, 0.7412, 0.55)
 Button/styles/normal = SubResource("ui_btn")
@@ -227,6 +230,36 @@ Label/colors/font_color = Color(0.9373, 0.902, 0.8235, 1)
 PanelContainer/styles/panel = SubResource("ui_panel")
 ProgressBar/styles/background = SubResource("ui_bar_bg")
 ProgressBar/styles/fill = SubResource("ui_bar_fill")
+
+[sub_resource type="BoxShape3D" id="slot_shape"]
+size = Vector3(0.46, 0.3, 0.6)
+
+[sub_resource type="BoxMesh" id="talisman_card"]
+size = Vector3(0.42, 0.02, 0.36)
+
+[sub_resource type="StandardMaterial3D" id="mat_talisman"]
+albedo_color = Color(0.9098, 0.851, 0.6902, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="mat_locked"]
+albedo_color = Color(0.1098, 0.07843, 0.1255, 1)
+roughness = 1
+
+[sub_resource type="StandardMaterial3D" id="mat_locked_line"]
+albedo_color = Color(0.3569, 0.2902, 0.3333, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="bet_edge"]
+size = Vector3(1.04, 0.004, 0.46)
+
+[sub_resource type="BoxMesh" id="bet_surface"]
+size = Vector3(1, 0.006, 0.42)
+
+[sub_resource type="BoxMesh" id="bet_ticket"]
+size = Vector3(0.96, 0.02, 0.38)
+
+[sub_resource type="BoxShape3D" id="bet_shape"]
+size = Vector3(1.04, 0.12, 0.46)
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -252,7 +285,7 @@ spot_angle = 36.0
 spot_angle_attenuation = 0.7
 
 [node name="DealerFill" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 1.6, -1.7)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 1.5, -2)
 light_color = Color(1, 0.851, 0.6275, 1)
 light_energy = 0.5
 light_volumetric_fog_energy = 0.0
@@ -261,22 +294,22 @@ omni_range = 1.9
 [node name="Table" type="Node3D" parent="."]
 
 [node name="Felt" type="MeshInstance3D" parent="Table"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.1, -0.1)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.1, -0.25)
 mesh = SubResource("box_1")
 surface_material_override/0 = SubResource("mat_felt")
 
 [node name="RailLeft" type="MeshInstance3D" parent="Table"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -2.7, -0.08, -0.1)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -2.7, -0.08, -0.25)
 mesh = SubResource("box_2")
 surface_material_override/0 = SubResource("mat_wood")
 
 [node name="RailRight" type="MeshInstance3D" parent="Table"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 2.7, -0.08, -0.1)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 2.7, -0.08, -0.25)
 mesh = SubResource("box_3")
 surface_material_override/0 = SubResource("mat_wood")
 
 [node name="RailFar" type="MeshInstance3D" parent="Table"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.08, -2.4)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.08, -2.7)
 mesh = SubResource("box_4")
 surface_material_override/0 = SubResource("mat_wood")
 
@@ -286,7 +319,7 @@ mesh = SubResource("box_5")
 surface_material_override/0 = SubResource("mat_wood")
 
 [node name="DealerZone" type="Node3D" parent="Table"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0, -1.45)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0, -1.75)
 
 [node name="Border" type="MeshInstance3D" parent="Table/DealerZone"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
@@ -310,7 +343,7 @@ font_size = 56
 outline_size = 16
 
 [node name="PlayerZone" type="Node3D" parent="Table"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0, 1.2)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0, 0.93)
 
 [node name="Border" type="MeshInstance3D" parent="Table/PlayerZone"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
@@ -334,7 +367,7 @@ font_size = 48
 outline_size = 16
 
 [node name="TalismanTray" type="Node3D" parent="Table"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -1.78, 0, 1.05)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -1.78, 0, 0.78)
 
 [node name="Board" type="MeshInstance3D" parent="Table/TalismanTray"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.025, 0)
@@ -355,7 +388,7 @@ mesh = SubResource("box_12")
 surface_material_override/0 = SubResource("mat_brass")
 
 [node name="Name" type="Label3D" parent="Table/TalismanTray/Slot1"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.035, 0.24)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.05, 0.24)
 pixel_size = 0.002
 modulate = Color(0.1098, 0.09412, 0.1333, 1)
 outline_modulate = Color(0.03, 0.02, 0.04, 1)
@@ -377,7 +410,7 @@ mesh = SubResource("box_14")
 surface_material_override/0 = SubResource("mat_brass")
 
 [node name="Name" type="Label3D" parent="Table/TalismanTray/Slot2"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.035, 0.24)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.05, 0.24)
 pixel_size = 0.002
 modulate = Color(0.1098, 0.09412, 0.1333, 1)
 outline_modulate = Color(0.03, 0.02, 0.04, 1)
@@ -399,7 +432,7 @@ mesh = SubResource("box_16")
 surface_material_override/0 = SubResource("mat_brass")
 
 [node name="Name" type="Label3D" parent="Table/TalismanTray/Slot3"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.035, 0.24)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.05, 0.24)
 pixel_size = 0.002
 modulate = Color(0.1098, 0.09412, 0.1333, 1)
 outline_modulate = Color(0.03, 0.02, 0.04, 1)
@@ -421,7 +454,7 @@ mesh = SubResource("box_18")
 surface_material_override/0 = SubResource("mat_brass")
 
 [node name="Name" type="Label3D" parent="Table/TalismanTray/Slot4"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.035, 0.24)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.05, 0.24)
 pixel_size = 0.002
 modulate = Color(0.1098, 0.09412, 0.1333, 1)
 outline_modulate = Color(0.03, 0.02, 0.04, 1)
@@ -443,7 +476,7 @@ mesh = SubResource("box_20")
 surface_material_override/0 = SubResource("mat_brass")
 
 [node name="Name" type="Label3D" parent="Table/TalismanTray/Slot5"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.035, 0.24)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.05, 0.24)
 pixel_size = 0.002
 modulate = Color(0.1098, 0.09412, 0.1333, 1)
 outline_modulate = Color(0.03, 0.02, 0.04, 1)
@@ -452,7 +485,7 @@ font_size = 36
 outline_size = 0
 
 [node name="Deck" type="Node3D" parent="Table"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 1.75, 0, -1.45)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 1.75, 0, -1.75)
 
 [node name="Shoe" type="MeshInstance3D" parent="Table/Deck"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.03, 0)
@@ -465,7 +498,7 @@ mesh = SubResource("box_22")
 surface_material_override/0 = SubResource("mat_card_back")
 
 [node name="ChipsZone" type="Node3D" parent="Table"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 1.78, 0, 1.05)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 1.78, 0, 0.8)
 
 [node name="Border" type="MeshInstance3D" parent="Table/ChipsZone"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
@@ -561,7 +594,7 @@ mesh = SubResource("chip")
 surface_material_override/0 = SubResource("mat_chip_violet")
 
 [node name="Dealer" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.15, -2.95)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.25, -3.25)
 
 [node name="Torso" type="MeshInstance3D" parent="Dealer"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.2, 0)
@@ -648,29 +681,633 @@ grow_vertical = 0
 
 [node name="Row" type="HBoxContainer" parent="UI/Root/Actions"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 alignment = 1
+
+[node name="Bet" type="HBoxContainer" parent="UI/Root/Actions/Row"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BetDownButton" type="Button" parent="UI/Root/Actions/Row/Bet"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 44)
+layout_mode = 2
+text = "−"
+
+[node name="BetLabel" type="Label" parent="UI/Root/Actions/Row/Bet"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8314, 0.3686, 1)
+theme_override_font_sizes/font_size = 18
+text = "СТАВКА: 100"
+horizontal_alignment = 1
+
+[node name="BetUpButton" type="Button" parent="UI/Root/Actions/Row/Bet"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 44)
+layout_mode = 2
+text = "+"
+
+[node name="BetHalfButton" type="Button" parent="UI/Root/Actions/Row/Bet"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 44)
+layout_mode = 2
+text = "½"
+
+[node name="BetAllButton" type="Button" parent="UI/Root/Actions/Row/Bet"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 44)
+layout_mode = 2
+text = "Всё"
 
 [node name="DealButton" type="Button" parent="UI/Root/Actions/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 44)
+custom_minimum_size = Vector2(104, 44)
 layout_mode = 2
 text = "Раздать"
 
 [node name="HitButton" type="Button" parent="UI/Root/Actions/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 44)
+custom_minimum_size = Vector2(104, 44)
 layout_mode = 2
 text = "Взять"
 
 [node name="StandButton" type="Button" parent="UI/Root/Actions/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 44)
+custom_minimum_size = Vector2(104, 44)
 layout_mode = 2
 text = "Хватит"
 
 [node name="DoubleButton" type="Button" parent="UI/Root/Actions/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 44)
+custom_minimum_size = Vector2(104, 44)
 layout_mode = 2
 text = "Удвоить"
+
+[node name="Message" type="Label3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 0.76604, 0.64279, 0, -0.64279, 0.76604, 0, 0.12, -0.52)
+pixel_size = 0.0025
+modulate = Color(1, 0.8314, 0.3686, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = ""
+font_size = 52
+outline_size = 16
+
+[node name="Details" type="Label3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 0.76604, 0.64279, 0, -0.64279, 0.76604, 0, 0.12, 0.09)
+no_depth_test = true
+pixel_size = 0.0025
+modulate = Color(0.9373, 0.902, 0.8235, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = ""
+font_size = 38
+outline_size = 12
+line_spacing = -8.0
+vertical_alignment = 2
+autowrap_mode = 2
+width = 1500.0
+
+[node name="Card" type="MeshInstance3D" parent="Table/TalismanTray/Slot1"]
+transform = Transform3D(1, 0, 0, 0, 0.86603, -0.5, 0, 0.5, 0.86603, 0, 0.13, -0.04)
+visible = false
+mesh = SubResource("talisman_card")
+surface_material_override/0 = SubResource("mat_talisman")
+
+[node name="Title" type="Label3D" parent="Table/TalismanTray/Slot1/Card"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+text = ""
+font_size = 28
+outline_size = 0
+line_spacing = -6.0
+autowrap_mode = 2
+width = 205.0
+
+[node name="Area" type="Area3D" parent="Table/TalismanTray/Slot1"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.12, 0.03)
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Table/TalismanTray/Slot1/Area"]
+shape = SubResource("slot_shape")
+
+[node name="Card" type="MeshInstance3D" parent="Table/TalismanTray/Slot2"]
+transform = Transform3D(1, 0, 0, 0, 0.86603, -0.5, 0, 0.5, 0.86603, 0, 0.13, -0.04)
+visible = false
+mesh = SubResource("talisman_card")
+surface_material_override/0 = SubResource("mat_talisman")
+
+[node name="Title" type="Label3D" parent="Table/TalismanTray/Slot2/Card"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+text = ""
+font_size = 28
+outline_size = 0
+line_spacing = -6.0
+autowrap_mode = 2
+width = 205.0
+
+[node name="Area" type="Area3D" parent="Table/TalismanTray/Slot2"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.12, 0.03)
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Table/TalismanTray/Slot2/Area"]
+shape = SubResource("slot_shape")
+
+[node name="Card" type="MeshInstance3D" parent="Table/TalismanTray/Slot3"]
+transform = Transform3D(1, 0, 0, 0, 0.86603, -0.5, 0, 0.5, 0.86603, 0, 0.13, -0.04)
+visible = false
+mesh = SubResource("talisman_card")
+surface_material_override/0 = SubResource("mat_talisman")
+
+[node name="Title" type="Label3D" parent="Table/TalismanTray/Slot3/Card"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+text = ""
+font_size = 28
+outline_size = 0
+line_spacing = -6.0
+autowrap_mode = 2
+width = 205.0
+
+[node name="Area" type="Area3D" parent="Table/TalismanTray/Slot3"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.12, 0.03)
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Table/TalismanTray/Slot3/Area"]
+shape = SubResource("slot_shape")
+
+[node name="Card" type="MeshInstance3D" parent="Table/TalismanTray/Slot4"]
+transform = Transform3D(1, 0, 0, 0, 0.86603, -0.5, 0, 0.5, 0.86603, 0, 0.13, -0.04)
+visible = false
+mesh = SubResource("talisman_card")
+surface_material_override/0 = SubResource("mat_talisman")
+
+[node name="Title" type="Label3D" parent="Table/TalismanTray/Slot4/Card"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+text = ""
+font_size = 28
+outline_size = 0
+line_spacing = -6.0
+autowrap_mode = 2
+width = 205.0
+
+[node name="Area" type="Area3D" parent="Table/TalismanTray/Slot4"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.12, 0.03)
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Table/TalismanTray/Slot4/Area"]
+shape = SubResource("slot_shape")
+
+[node name="Card" type="MeshInstance3D" parent="Table/TalismanTray/Slot5"]
+transform = Transform3D(1, 0, 0, 0, 0.86603, -0.5, 0, 0.5, 0.86603, 0, 0.13, -0.04)
+visible = false
+mesh = SubResource("talisman_card")
+surface_material_override/0 = SubResource("mat_talisman")
+
+[node name="Title" type="Label3D" parent="Table/TalismanTray/Slot5/Card"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+text = ""
+font_size = 28
+outline_size = 0
+line_spacing = -6.0
+autowrap_mode = 2
+width = 205.0
+
+[node name="Area" type="Area3D" parent="Table/TalismanTray/Slot5"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.12, 0.03)
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Table/TalismanTray/Slot5/Area"]
+shape = SubResource("slot_shape")
+
+[node name="FinishButton" type="Button" parent="UI/Root/Actions/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+text = "Закрыть ночь"
+
+[node name="ShopButton" type="Button" parent="UI/Root/Actions/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 44)
+layout_mode = 2
+text = "Лавка"
+
+[node name="TalismanInfo" type="PanelContainer" parent="UI/Root"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+custom_minimum_size = Vector2(320, 0)
+mouse_filter = 2
+
+[node name="Box" type="VBoxContainer" parent="UI/Root/TalismanInfo"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="InfoTitle" type="Label" parent="UI/Root/TalismanInfo/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8314, 0.3686, 1)
+
+[node name="InfoText" type="Label" parent="UI/Root/TalismanInfo/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(288, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 2
+
+[node name="Plaques" type="Control" parent="UI/Root"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_plaques")
+
+[node name="Dim" type="ColorRect" parent="UI/Root/Plaques"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.02, 0.05, 0.72)
+
+[node name="Center" type="CenterContainer" parent="UI/Root/Plaques"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="UI/Root/Plaques/Center"]
+layout_mode = 2
+
+[node name="Box" type="VBoxContainer" parent="UI/Root/Plaques/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="UI/Root/Plaques/Center/Panel/Box"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8314, 0.3686, 1)
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+
+[node name="Body" type="Label" parent="UI/Root/Plaques/Center/Panel/Box"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Goods" type="HBoxContainer" parent="UI/Root/Plaques/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="OwnedTitle" type="Label" parent="UI/Root/Plaques/Center/Panel/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+
+[node name="Owned" type="HBoxContainer" parent="UI/Root/Plaques/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="OwnedBetsTitle" type="Label" parent="UI/Root/Plaques/Center/Panel/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+
+[node name="OwnedBets" type="HBoxContainer" parent="UI/Root/Plaques/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="UI/Root/Plaques/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="SideBets" type="Node3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0, 1.77)
+
+[node name="Slot1" type="Node3D" parent="Table/SideBets"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -1.65, 0, 0)
+
+[node name="Empty" type="Node3D" parent="Table/SideBets/Slot1"]
+
+[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot1/Empty"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("bet_edge")
+surface_material_override/0 = SubResource("mat_line")
+
+[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot1/Empty"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
+mesh = SubResource("bet_surface")
+surface_material_override/0 = SubResource("mat_zone")
+
+[node name="Label" type="Label3D" parent="Table/SideBets/Slot1/Empty"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.6627, 0.7882, 0.7255, 1)
+text = "ДОП. СТАВКА\nпусто"
+font_size = 38
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Locked" type="Node3D" parent="Table/SideBets/Slot1"]
+visible = false
+
+[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot1/Locked"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("bet_edge")
+surface_material_override/0 = SubResource("mat_locked_line")
+
+[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot1/Locked"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
+mesh = SubResource("bet_surface")
+surface_material_override/0 = SubResource("mat_locked")
+
+[node name="Label" type="Label3D" parent="Table/SideBets/Slot1/Locked"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.5412, 0.4667, 0.5176, 1)
+text = "ЗАКРЫТО\nПотайной карман"
+font_size = 38
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Card" type="MeshInstance3D" parent="Table/SideBets/Slot1"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.02, 0)
+visible = false
+mesh = SubResource("bet_ticket")
+surface_material_override/0 = SubResource("mat_talisman")
+
+[node name="Title" type="Label3D" parent="Table/SideBets/Slot1/Card"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.4196, 0.1137, 0.09412, 1)
+text = ""
+font_size = 48
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Area" type="Area3D" parent="Table/SideBets/Slot1"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.05, 0)
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Table/SideBets/Slot1/Area"]
+shape = SubResource("bet_shape")
+
+[node name="Slot2" type="Node3D" parent="Table/SideBets"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -0.55, 0, 0)
+
+[node name="Empty" type="Node3D" parent="Table/SideBets/Slot2"]
+
+[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot2/Empty"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("bet_edge")
+surface_material_override/0 = SubResource("mat_line")
+
+[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot2/Empty"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
+mesh = SubResource("bet_surface")
+surface_material_override/0 = SubResource("mat_zone")
+
+[node name="Label" type="Label3D" parent="Table/SideBets/Slot2/Empty"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.6627, 0.7882, 0.7255, 1)
+text = "ДОП. СТАВКА\nпусто"
+font_size = 38
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Locked" type="Node3D" parent="Table/SideBets/Slot2"]
+visible = false
+
+[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot2/Locked"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("bet_edge")
+surface_material_override/0 = SubResource("mat_locked_line")
+
+[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot2/Locked"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
+mesh = SubResource("bet_surface")
+surface_material_override/0 = SubResource("mat_locked")
+
+[node name="Label" type="Label3D" parent="Table/SideBets/Slot2/Locked"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.5412, 0.4667, 0.5176, 1)
+text = "ЗАКРЫТО\nПотайной карман"
+font_size = 38
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Card" type="MeshInstance3D" parent="Table/SideBets/Slot2"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.02, 0)
+visible = false
+mesh = SubResource("bet_ticket")
+surface_material_override/0 = SubResource("mat_talisman")
+
+[node name="Title" type="Label3D" parent="Table/SideBets/Slot2/Card"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.4196, 0.1137, 0.09412, 1)
+text = ""
+font_size = 48
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Area" type="Area3D" parent="Table/SideBets/Slot2"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.05, 0)
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Table/SideBets/Slot2/Area"]
+shape = SubResource("bet_shape")
+
+[node name="Slot3" type="Node3D" parent="Table/SideBets"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.55, 0, 0)
+
+[node name="Empty" type="Node3D" parent="Table/SideBets/Slot3"]
+
+[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot3/Empty"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("bet_edge")
+surface_material_override/0 = SubResource("mat_line")
+
+[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot3/Empty"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
+mesh = SubResource("bet_surface")
+surface_material_override/0 = SubResource("mat_zone")
+
+[node name="Label" type="Label3D" parent="Table/SideBets/Slot3/Empty"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.6627, 0.7882, 0.7255, 1)
+text = "ДОП. СТАВКА\nпусто"
+font_size = 38
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Locked" type="Node3D" parent="Table/SideBets/Slot3"]
+visible = false
+
+[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot3/Locked"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("bet_edge")
+surface_material_override/0 = SubResource("mat_locked_line")
+
+[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot3/Locked"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
+mesh = SubResource("bet_surface")
+surface_material_override/0 = SubResource("mat_locked")
+
+[node name="Label" type="Label3D" parent="Table/SideBets/Slot3/Locked"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.5412, 0.4667, 0.5176, 1)
+text = "ЗАКРЫТО\nПотайной карман"
+font_size = 38
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Card" type="MeshInstance3D" parent="Table/SideBets/Slot3"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.02, 0)
+visible = false
+mesh = SubResource("bet_ticket")
+surface_material_override/0 = SubResource("mat_talisman")
+
+[node name="Title" type="Label3D" parent="Table/SideBets/Slot3/Card"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.4196, 0.1137, 0.09412, 1)
+text = ""
+font_size = 48
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Area" type="Area3D" parent="Table/SideBets/Slot3"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.05, 0)
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Table/SideBets/Slot3/Area"]
+shape = SubResource("bet_shape")
+
+[node name="Slot4" type="Node3D" parent="Table/SideBets"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 1.65, 0, 0)
+
+[node name="Empty" type="Node3D" parent="Table/SideBets/Slot4"]
+visible = false
+
+[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot4/Empty"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("bet_edge")
+surface_material_override/0 = SubResource("mat_line")
+
+[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot4/Empty"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
+mesh = SubResource("bet_surface")
+surface_material_override/0 = SubResource("mat_zone")
+
+[node name="Label" type="Label3D" parent="Table/SideBets/Slot4/Empty"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.6627, 0.7882, 0.7255, 1)
+text = "ДОП. СТАВКА\nпусто"
+font_size = 38
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Locked" type="Node3D" parent="Table/SideBets/Slot4"]
+
+[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot4/Locked"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("bet_edge")
+surface_material_override/0 = SubResource("mat_locked_line")
+
+[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot4/Locked"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
+mesh = SubResource("bet_surface")
+surface_material_override/0 = SubResource("mat_locked")
+
+[node name="Label" type="Label3D" parent="Table/SideBets/Slot4/Locked"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.5412, 0.4667, 0.5176, 1)
+text = "ЗАКРЫТО\nПотайной карман"
+font_size = 38
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Card" type="MeshInstance3D" parent="Table/SideBets/Slot4"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.02, 0)
+visible = false
+mesh = SubResource("bet_ticket")
+surface_material_override/0 = SubResource("mat_talisman")
+
+[node name="Title" type="Label3D" parent="Table/SideBets/Slot4/Card"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.0025
+modulate = Color(0.4196, 0.1137, 0.09412, 1)
+text = ""
+font_size = 48
+outline_size = 0
+line_spacing = -10.0
+autowrap_mode = 2
+width = 370.0
+
+[node name="Area" type="Area3D" parent="Table/SideBets/Slot4"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.05, 0)
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Table/SideBets/Slot4/Area"]
+shape = SubResource("bet_shape")
+
+[node name="Game" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3_state")
