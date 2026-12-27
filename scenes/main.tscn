@@ -1,0 +1,676 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+
+[sub_resource type="StandardMaterial3D" id="mat_felt"]
+albedo_color = Color(0.0902, 0.3137, 0.2275, 1)
+roughness = 1
+
+[sub_resource type="StandardMaterial3D" id="mat_zone"]
+albedo_color = Color(0.102, 0.3529, 0.2549, 1)
+roughness = 1
+
+[sub_resource type="StandardMaterial3D" id="mat_wood"]
+albedo_color = Color(0.2902, 0.1843, 0.09412, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="mat_line"]
+albedo_color = Color(0.6627, 0.7882, 0.7255, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="mat_slot"]
+albedo_color = Color(0.3529, 0.1098, 0.1333, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="mat_brass"]
+albedo_color = Color(0.6902, 0.5412, 0.2706, 1)
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="mat_suit"]
+albedo_color = Color(0.1647, 0.1412, 0.1255, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="mat_skin"]
+albedo_color = Color(0.7216, 0.6039, 0.4784, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="mat_card_back"]
+albedo_color = Color(0.4275, 0.1843, 0.3098, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="mat_chip_red"]
+albedo_color = Color(0.6275, 0.1569, 0.1255, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="mat_chip_cream"]
+albedo_color = Color(0.8471, 0.7882, 0.6275, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="mat_chip_violet"]
+albedo_color = Color(0.2902, 0.2275, 0.3843, 1)
+roughness = 0.6
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.02353, 0.01569, 0.03529, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.4157, 0.3529, 0.502, 1)
+ambient_light_energy = 0.22
+tonemap_mode = 2
+ssao_enabled = true
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.012
+volumetric_fog_albedo = Color(0.8471, 0.7686, 0.6275, 1)
+volumetric_fog_length = 16.0
+
+[sub_resource type="BoxMesh" id="box_1"]
+size = Vector3(5.2, 0.2, 4.4)
+
+[sub_resource type="BoxMesh" id="box_2"]
+size = Vector3(0.2, 0.36, 4.8)
+
+[sub_resource type="BoxMesh" id="box_3"]
+size = Vector3(0.2, 0.36, 4.8)
+
+[sub_resource type="BoxMesh" id="box_4"]
+size = Vector3(5.2, 0.36, 0.2)
+
+[sub_resource type="BoxMesh" id="box_5"]
+size = Vector3(5.2, 0.36, 0.2)
+
+[sub_resource type="BoxMesh" id="box_6"]
+size = Vector3(1.9, 0.004, 0.86)
+
+[sub_resource type="BoxMesh" id="box_7"]
+size = Vector3(1.86, 0.006, 0.82)
+
+[sub_resource type="BoxMesh" id="box_8"]
+size = Vector3(1.9, 0.004, 0.9)
+
+[sub_resource type="BoxMesh" id="box_9"]
+size = Vector3(1.86, 0.006, 0.86)
+
+[sub_resource type="BoxMesh" id="box_10"]
+size = Vector3(1.5, 0.05, 1.36)
+
+[sub_resource type="BoxMesh" id="box_11"]
+size = Vector3(0.42, 0.02, 0.42)
+
+[sub_resource type="BoxMesh" id="box_12"]
+size = Vector3(0.42, 0.03, 0.12)
+
+[sub_resource type="BoxMesh" id="box_13"]
+size = Vector3(0.42, 0.02, 0.42)
+
+[sub_resource type="BoxMesh" id="box_14"]
+size = Vector3(0.42, 0.03, 0.12)
+
+[sub_resource type="BoxMesh" id="box_15"]
+size = Vector3(0.42, 0.02, 0.42)
+
+[sub_resource type="BoxMesh" id="box_16"]
+size = Vector3(0.42, 0.03, 0.12)
+
+[sub_resource type="BoxMesh" id="box_17"]
+size = Vector3(0.42, 0.02, 0.42)
+
+[sub_resource type="BoxMesh" id="box_18"]
+size = Vector3(0.42, 0.03, 0.12)
+
+[sub_resource type="BoxMesh" id="box_19"]
+size = Vector3(0.42, 0.02, 0.42)
+
+[sub_resource type="BoxMesh" id="box_20"]
+size = Vector3(0.42, 0.03, 0.12)
+
+[sub_resource type="BoxMesh" id="box_21"]
+size = Vector3(0.72, 0.06, 0.92)
+
+[sub_resource type="BoxMesh" id="box_22"]
+size = Vector3(0.5, 0.24, 0.7)
+
+[sub_resource type="BoxMesh" id="box_23"]
+size = Vector3(1.3, 0.004, 1.1)
+
+[sub_resource type="BoxMesh" id="box_24"]
+size = Vector3(1.26, 0.006, 1.06)
+
+[sub_resource type="CylinderMesh" id="chip"]
+top_radius = 0.15
+bottom_radius = 0.15
+height = 0.045
+radial_segments = 32
+
+[sub_resource type="CapsuleMesh" id="torso"]
+radius = 0.42
+height = 1.5
+
+[sub_resource type="SphereMesh" id="head"]
+radius = 0.25
+height = 0.58
+
+[sub_resource type="StyleBoxFlat" id="ui_panel"]
+content_margin_left = 16.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+bg_color = Color(0.1412, 0.1098, 0.1882, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.2902, 0.2275, 0.3843, 1)
+
+[sub_resource type="StyleBoxFlat" id="ui_btn"]
+content_margin_left = 16.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+bg_color = Color(0.2275, 0.1765, 0.302, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.4784, 0.3882, 0.6, 1)
+
+[sub_resource type="StyleBoxFlat" id="ui_btn_hover"]
+content_margin_left = 16.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+bg_color = Color(0.2902, 0.2275, 0.3843, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9412, 0.7216, 0.2902, 1)
+
+[sub_resource type="StyleBoxFlat" id="ui_btn_pressed"]
+content_margin_left = 16.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+bg_color = Color(0.5412, 0.3529, 0.0902, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9412, 0.7216, 0.2902, 1)
+
+[sub_resource type="StyleBoxFlat" id="ui_btn_disabled"]
+content_margin_left = 16.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+bg_color = Color(0.1686, 0.1294, 0.2196, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.2902, 0.2275, 0.3843, 1)
+
+[sub_resource type="StyleBoxFlat" id="ui_bar_bg"]
+bg_color = Color(0.07843, 0.06275, 0.102, 1)
+
+[sub_resource type="StyleBoxFlat" id="ui_bar_fill"]
+bg_color = Color(0.9412, 0.7216, 0.2902, 1)
+
+[sub_resource type="Theme" id="ui_theme"]
+default_font_size = 20
+Button/colors/font_color = Color(0.9373, 0.902, 0.8235, 1)
+Button/colors/font_disabled_color = Color(0.6627, 0.6078, 0.7412, 0.55)
+Button/styles/normal = SubResource("ui_btn")
+Button/styles/hover = SubResource("ui_btn_hover")
+Button/styles/pressed = SubResource("ui_btn_pressed")
+Button/styles/disabled = SubResource("ui_btn_disabled")
+Label/colors/font_color = Color(0.9373, 0.902, 0.8235, 1)
+PanelContainer/styles/panel = SubResource("ui_panel")
+ProgressBar/styles/background = SubResource("ui_bar_bg")
+ProgressBar/styles/fill = SubResource("ui_bar_fill")
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.84339, 0.5373, 0, -0.5373, 0.84339, 0, 3, 4.45)
+current = true
+fov = 52.0
+
+[node name="TableLamp" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 5, 0.1)
+light_color = Color(1, 0.851, 0.6275, 1)
+light_energy = 6.0
+light_size = 0.25
+light_volumetric_fog_energy = 1.0
+shadow_enabled = true
+spot_range = 9.0
+spot_attenuation = 0.8
+spot_angle = 36.0
+spot_angle_attenuation = 0.7
+
+[node name="DealerFill" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 1.6, -1.7)
+light_color = Color(1, 0.851, 0.6275, 1)
+light_energy = 0.5
+light_volumetric_fog_energy = 0.0
+omni_range = 1.9
+
+[node name="Table" type="Node3D" parent="."]
+
+[node name="Felt" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.1, -0.1)
+mesh = SubResource("box_1")
+surface_material_override/0 = SubResource("mat_felt")
+
+[node name="RailLeft" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -2.7, -0.08, -0.1)
+mesh = SubResource("box_2")
+surface_material_override/0 = SubResource("mat_wood")
+
+[node name="RailRight" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 2.7, -0.08, -0.1)
+mesh = SubResource("box_3")
+surface_material_override/0 = SubResource("mat_wood")
+
+[node name="RailFar" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.08, -2.4)
+mesh = SubResource("box_4")
+surface_material_override/0 = SubResource("mat_wood")
+
+[node name="RailNear" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.08, 2.2)
+mesh = SubResource("box_5")
+surface_material_override/0 = SubResource("mat_wood")
+
+[node name="DealerZone" type="Node3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0, -1.45)
+
+[node name="Border" type="MeshInstance3D" parent="Table/DealerZone"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("box_6")
+surface_material_override/0 = SubResource("mat_line")
+
+[node name="Surface" type="MeshInstance3D" parent="Table/DealerZone"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
+mesh = SubResource("box_7")
+surface_material_override/0 = SubResource("mat_zone")
+
+[node name="Cards" type="Node3D" parent="Table/DealerZone"]
+
+[node name="Info" type="Label3D" parent="Table/DealerZone"]
+transform = Transform3D(1, 0, 0, 0, 0.76604, 0.64279, 0, -0.64279, 0.76604, 0, 0.1, 0.78)
+pixel_size = 0.0025
+modulate = Color(0.9373, 0.902, 0.8235, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = "ДИЛЕР"
+font_size = 56
+outline_size = 16
+
+[node name="PlayerZone" type="Node3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0, 1.2)
+
+[node name="Border" type="MeshInstance3D" parent="Table/PlayerZone"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("box_8")
+surface_material_override/0 = SubResource("mat_line")
+
+[node name="Surface" type="MeshInstance3D" parent="Table/PlayerZone"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
+mesh = SubResource("box_9")
+surface_material_override/0 = SubResource("mat_zone")
+
+[node name="Cards" type="Node3D" parent="Table/PlayerZone"]
+
+[node name="Info" type="Label3D" parent="Table/PlayerZone"]
+transform = Transform3D(1, 0, 0, 0, 0.76604, 0.64279, 0, -0.64279, 0.76604, 0, 0.1, -0.6)
+pixel_size = 0.0025
+modulate = Color(0.9373, 0.902, 0.8235, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = "ТВОИ КАРТЫ"
+font_size = 48
+outline_size = 16
+
+[node name="TalismanTray" type="Node3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -1.78, 0, 1.05)
+
+[node name="Board" type="MeshInstance3D" parent="Table/TalismanTray"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.025, 0)
+mesh = SubResource("box_10")
+surface_material_override/0 = SubResource("mat_wood")
+
+[node name="Slot1" type="Node3D" parent="Table/TalismanTray"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -0.24, 0.05, -0.33)
+
+[node name="Base" type="MeshInstance3D" parent="Table/TalismanTray/Slot1"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.01, -0.04)
+mesh = SubResource("box_11")
+surface_material_override/0 = SubResource("mat_slot")
+
+[node name="Plate" type="MeshInstance3D" parent="Table/TalismanTray/Slot1"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.015, 0.24)
+mesh = SubResource("box_12")
+surface_material_override/0 = SubResource("mat_brass")
+
+[node name="Name" type="Label3D" parent="Table/TalismanTray/Slot1"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.035, 0.24)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = "пусто"
+font_size = 36
+outline_size = 0
+
+[node name="Slot2" type="Node3D" parent="Table/TalismanTray"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.24, 0.05, -0.33)
+
+[node name="Base" type="MeshInstance3D" parent="Table/TalismanTray/Slot2"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.01, -0.04)
+mesh = SubResource("box_13")
+surface_material_override/0 = SubResource("mat_slot")
+
+[node name="Plate" type="MeshInstance3D" parent="Table/TalismanTray/Slot2"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.015, 0.24)
+mesh = SubResource("box_14")
+surface_material_override/0 = SubResource("mat_brass")
+
+[node name="Name" type="Label3D" parent="Table/TalismanTray/Slot2"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.035, 0.24)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = "пусто"
+font_size = 36
+outline_size = 0
+
+[node name="Slot3" type="Node3D" parent="Table/TalismanTray"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -0.48, 0.05, 0.33)
+
+[node name="Base" type="MeshInstance3D" parent="Table/TalismanTray/Slot3"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.01, -0.04)
+mesh = SubResource("box_15")
+surface_material_override/0 = SubResource("mat_slot")
+
+[node name="Plate" type="MeshInstance3D" parent="Table/TalismanTray/Slot3"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.015, 0.24)
+mesh = SubResource("box_16")
+surface_material_override/0 = SubResource("mat_brass")
+
+[node name="Name" type="Label3D" parent="Table/TalismanTray/Slot3"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.035, 0.24)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = "пусто"
+font_size = 36
+outline_size = 0
+
+[node name="Slot4" type="Node3D" parent="Table/TalismanTray"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.05, 0.33)
+
+[node name="Base" type="MeshInstance3D" parent="Table/TalismanTray/Slot4"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.01, -0.04)
+mesh = SubResource("box_17")
+surface_material_override/0 = SubResource("mat_slot")
+
+[node name="Plate" type="MeshInstance3D" parent="Table/TalismanTray/Slot4"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.015, 0.24)
+mesh = SubResource("box_18")
+surface_material_override/0 = SubResource("mat_brass")
+
+[node name="Name" type="Label3D" parent="Table/TalismanTray/Slot4"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.035, 0.24)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = "пусто"
+font_size = 36
+outline_size = 0
+
+[node name="Slot5" type="Node3D" parent="Table/TalismanTray"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.48, 0.05, 0.33)
+
+[node name="Base" type="MeshInstance3D" parent="Table/TalismanTray/Slot5"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.01, -0.04)
+mesh = SubResource("box_19")
+surface_material_override/0 = SubResource("mat_slot")
+
+[node name="Plate" type="MeshInstance3D" parent="Table/TalismanTray/Slot5"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.015, 0.24)
+mesh = SubResource("box_20")
+surface_material_override/0 = SubResource("mat_brass")
+
+[node name="Name" type="Label3D" parent="Table/TalismanTray/Slot5"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.035, 0.24)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = "пусто"
+font_size = 36
+outline_size = 0
+
+[node name="Deck" type="Node3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 1.75, 0, -1.45)
+
+[node name="Shoe" type="MeshInstance3D" parent="Table/Deck"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.03, 0)
+mesh = SubResource("box_21")
+surface_material_override/0 = SubResource("mat_wood")
+
+[node name="Cards" type="MeshInstance3D" parent="Table/Deck"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.18, 0)
+mesh = SubResource("box_22")
+surface_material_override/0 = SubResource("mat_card_back")
+
+[node name="ChipsZone" type="Node3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 1.78, 0, 1.05)
+
+[node name="Border" type="MeshInstance3D" parent="Table/ChipsZone"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("box_23")
+surface_material_override/0 = SubResource("mat_line")
+
+[node name="Surface" type="MeshInstance3D" parent="Table/ChipsZone"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
+mesh = SubResource("box_24")
+surface_material_override/0 = SubResource("mat_zone")
+
+[node name="Info" type="Label3D" parent="Table/ChipsZone"]
+transform = Transform3D(1, 0, 0, 0, 0.76604, 0.64279, 0, -0.64279, 0.76604, 0, 0.1, -0.68)
+pixel_size = 0.0025
+modulate = Color(0.9373, 0.902, 0.8235, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = "ФИШКИ"
+font_size = 44
+outline_size = 16
+
+[node name="Stack1" type="Node3D" parent="Table/ChipsZone"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -0.36, 0, 0.08)
+
+[node name="Chip1" type="MeshInstance3D" parent="Table/ChipsZone/Stack1"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.03, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_red")
+
+[node name="Chip2" type="MeshInstance3D" parent="Table/ChipsZone/Stack1"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.008, 0.079, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_red")
+
+[node name="Chip3" type="MeshInstance3D" parent="Table/ChipsZone/Stack1"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.128, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_red")
+
+[node name="Chip4" type="MeshInstance3D" parent="Table/ChipsZone/Stack1"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.008, 0.177, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_red")
+
+[node name="Chip5" type="MeshInstance3D" parent="Table/ChipsZone/Stack1"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.226, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_red")
+
+[node name="Chip6" type="MeshInstance3D" parent="Table/ChipsZone/Stack1"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.008, 0.275, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_red")
+
+[node name="Stack2" type="Node3D" parent="Table/ChipsZone"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0, -0.12)
+
+[node name="Chip1" type="MeshInstance3D" parent="Table/ChipsZone/Stack2"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.03, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_cream")
+
+[node name="Chip2" type="MeshInstance3D" parent="Table/ChipsZone/Stack2"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.008, 0.079, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_cream")
+
+[node name="Chip3" type="MeshInstance3D" parent="Table/ChipsZone/Stack2"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.128, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_cream")
+
+[node name="Chip4" type="MeshInstance3D" parent="Table/ChipsZone/Stack2"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.008, 0.177, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_cream")
+
+[node name="Stack3" type="Node3D" parent="Table/ChipsZone"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.36, 0, 0.08)
+
+[node name="Chip1" type="MeshInstance3D" parent="Table/ChipsZone/Stack3"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.03, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_violet")
+
+[node name="Chip2" type="MeshInstance3D" parent="Table/ChipsZone/Stack3"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.008, 0.079, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_violet")
+
+[node name="Chip3" type="MeshInstance3D" parent="Table/ChipsZone/Stack3"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.128, 0)
+mesh = SubResource("chip")
+surface_material_override/0 = SubResource("mat_chip_violet")
+
+[node name="Dealer" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.15, -2.95)
+
+[node name="Torso" type="MeshInstance3D" parent="Dealer"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.2, 0)
+mesh = SubResource("torso")
+surface_material_override/0 = SubResource("mat_suit")
+
+[node name="Head" type="MeshInstance3D" parent="Dealer"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 1.2, 0)
+mesh = SubResource("head")
+surface_material_override/0 = SubResource("mat_skin")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Root" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = SubResource("ui_theme")
+
+[node name="HUD" type="PanelContainer" parent="UI/Root"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+grow_horizontal = 2
+
+[node name="Row" type="HBoxContainer" parent="UI/Root/HUD"]
+layout_mode = 2
+
+[node name="NightLabel" type="Label" parent="UI/Root/HUD/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "НОЧЬ 1 из 8"
+
+[node name="Chips" type="VBoxContainer" parent="UI/Root/HUD/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ChipsLabel" type="Label" parent="UI/Root/HUD/Row/Chips"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8314, 0.3686, 1)
+text = "ФИШКИ: 500 / 650"
+horizontal_alignment = 1
+
+[node name="QuotaBar" type="ProgressBar" parent="UI/Root/HUD/Row/Chips"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 8)
+layout_mode = 2
+size_flags_horizontal = 4
+max_value = 650.0
+value = 500.0
+show_percentage = false
+
+[node name="Info" type="VBoxContainer" parent="UI/Root/HUD/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="HandsLabel" type="Label" parent="UI/Root/HUD/Row/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "РАЗДАЧ: 5"
+horizontal_alignment = 2
+
+[node name="MinBetLabel" type="Label" parent="UI/Root/HUD/Row/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "МИН. СТАВКА: 10"
+horizontal_alignment = 2
+
+[node name="Actions" type="PanelContainer" parent="UI/Root"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Row" type="HBoxContainer" parent="UI/Root/Actions"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="DealButton" type="Button" parent="UI/Root/Actions/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+text = "Раздать"
+
+[node name="HitButton" type="Button" parent="UI/Root/Actions/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+text = "Взять"
+
+[node name="StandButton" type="Button" parent="UI/Root/Actions/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+text = "Хватит"
+
+[node name="DoubleButton" type="Button" parent="UI/Root/Actions/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+text = "Удвоить"
