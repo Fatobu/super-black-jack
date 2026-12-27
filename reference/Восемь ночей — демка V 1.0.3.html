@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Восемь ночей — демка</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#14101a;color:#efe6d2;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:8px}
+#app{max-width:880px;margin:0 auto}
+button{font:inherit;color:#efe6d2;background:#3a2d4d;border:2px solid #7a6399;border-radius:4px;padding:8px 12px;cursor:pointer}
+button:hover{background:#4a3a62}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:#8a5a17;border-color:#f0b84a}
+h1{font-size:28px;color:#f0b84a}h2{font-size:18px;color:#f0b84a;margin-bottom:8px}
+p{margin-bottom:8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center}
+.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#241c30;border:2px solid #4a3a62;padding:6px 10px;border-radius:4px}
+.gold{color:#ffd45e}.dim{color:#a99bbd}.good{color:#8fe08a}.bad{color:#ff8b7a}
+.bar{height:8px;background:#241c30;margin:6px 0}.bar i{display:block;height:8px;background:#f0b84a}
+.boss{background:#5a1c22;border:2px solid #ff8b7a;padding:4px 10px;border-radius:4px;margin-bottom:6px;text-align:center}
+.table{background:#17503a;border:6px solid #6b4423;border-radius:18px;padding:10px;text-align:center}
+.items{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}
+.item{background:#2b2138;border:2px solid #7a6399;border-radius:4px;padding:4px 2px;font-size:11px;min-height:56px;line-height:1.2;overflow-wrap:anywhere}
+.item b{display:block;font-size:18px;color:#ffd45e;font-weight:500}
+.item.empty{border-style:dashed;background:transparent;color:#a9c9b9;display:flex;align-items:center;justify-content:center}
+.item.fired{border-color:#ffd45e;animation:hop .5s 2}
+@keyframes hop{50%{transform:translateY(-6px)}}
+.cards{min-height:84px;margin:4px 0}
+.card{width:56px;height:80px;background:#f7f1e1;color:#1c1822;border:2px solid #1c1822;border-radius:5px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;position:relative;padding:0}
+button.card:hover{background:#fff}
+.card.red{color:#b5251c}.card.back{background:#6d2f4f;color:#f0b84a}
+.card.golden{border-color:#e0a526;box-shadow:0 0 0 3px #ffd45e}
+.card.cut::after{content:"½ = " attr(data-v);position:absolute;bottom:2px;font-size:10px;color:#1c1822}
+.card.pick{outline:3px dashed #ffd45e}
+.hand{display:inline-block;margin:0 8px;padding:4px;border:2px solid transparent;border-radius:6px}
+.hand.act{border-color:#ffd45e}
+.sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin:8px 0}
+.side{font-size:12px}.side.on{background:#1f6b3a;border-color:#8fe08a}
+.side.hit{border-color:#ffd45e;animation:hop .5s 2}
+.side.empty{border-style:dashed;background:transparent}
+.panel{background:#241c30;border:2px solid #4a3a62;border-radius:4px;padding:10px;margin-top:8px;text-align:center}
+.log{font-size:13px;text-align:left;max-width:560px;margin:6px auto 0}
+.modal{position:fixed;inset:0;background:rgba(8,5,12,.82);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:12px;z-index:5}
+.box{background:#241c30;border:3px solid #7a6399;border-radius:6px;padding:14px;width:100%;max-width:640px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin:8px 0}
+.good-box{background:#2b2138;border:2px solid #4a3a62;border-radius:4px;padding:8px;display:flex;flex-direction:column;gap:4px;justify-content:space-between}
+.mini{display:inline-block;min-width:36px;text-align:center;background:#f7f1e1;color:#1c1822;border-radius:3px;margin:2px;padding:2px;border:2px solid transparent}
+button.mini{padding:2px}button.mini:hover{background:#fff}
+.mini.red{color:#b5251c}.mini.pick{border-color:#e0a526;background:#ffd45e}
+.dealer{display:flex;align-items:center;justify-content:center;gap:10px}
+.say{font-size:12px;background:#f7f1e1;color:#1c1822;border-radius:6px;padding:4px 8px;max-width:220px;text-align:left}
+@media(max-width:480px){.item{font-size:10px;letter-spacing:-.3px}.items{gap:4px}}
+span.fxin{display:inline-block;animation:fxin .3s ease-out}
+span.fxdrop{display:inline-block;animation:fxdrop .5s forwards}
+.fxflash{animation:fxflash .4s}
+@keyframes fxin{from{opacity:0;transform:translateY(-18px) scale(.7)}}
+@keyframes fxdrop{30%{filter:sepia(1) saturate(8) hue-rotate(-50deg);transform:scale(1.1)}to{opacity:0;transform:translateY(24px)}}
+@keyframes fxflash{50%{color:#ffd166;transform:scale(1.15)}}
+#fxover{position:fixed;inset:0;z-index:50;background:rgba(10,8,16,.72);display:flex;align-items:center;justify-content:center;padding:12px;cursor:pointer}
+.fxbox{background:#241d31;border:3px solid #ffd166;border-radius:12px;padding:14px;width:100%;max-width:340px;max-height:90vh;overflow:auto;text-align:center;animation:fxin .25s}
+.fxrow{display:flex;justify-content:space-between;gap:10px;text-align:left;visibility:hidden}
+.fxrow>span::first-letter{text-transform:uppercase}
+.fxrow.on{visibility:visible;animation:fxin .25s}
+.fxhead{justify-content:center;opacity:.7;margin-top:6px}
+.fxsum{border-top:1px solid #6b5a85;margin-bottom:4px}
+.fxmult{margin-top:8px}
+.fxmult b{display:inline-block;font-size:26px;margin-left:6px}
+.fxmult b.jump{animation:fxjump .25s}
+@keyframes fxjump{50%{transform:scale(1.15)}}
+.fxtotal{font-size:30px;font-weight:bold;margin:6px 0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const SUITS=['♠','♥','♦','♣'],RANKS=['','A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const TARGETS=[650,1000,1900,3000,4800,7700,12000,20000],MINBET=[10,20,30,50,80,120,200,300];
+const T={
+brand:['Клеймо масти','♠',5,'Если 60% карт руки одной масти: +0,5 к множителю, ещё +0,25 за каждую карту этой масти с 3-й по 5-ю, ещё +0,5, если вся рука одной масти. Джокеры не считаются.'],
+brush:['Кисть','✎',5,'После каждой выигранной руки случайная карта колоды перекрашивается в масть, которой в колоде больше всего.'],
+spray:['Баллончик','▒',3,'Одноразовый: смени масть у 3 карт своей колоды.'],
+rope:['Страховочный трос','↶',5,'Раз за ночь при переборе сбрасывает последнюю карту.'],
+rubber:['Резиновое очко','22',6,'22 считается как 21.'],
+xerox:['Ксерокс','⧉',4,'После победы копия твоей карты из этой руки добавляется в колоду.'],
+frame:['Золотая рама','▣',5,'K и Q с шансом 20% выходят золотыми: +0,5 к множителю руки.'],
+crowd:['Толпа мелочи','+++',5,'Множитель +0,5 за каждую карту в руке после третьей.'],
+hot:['Горячая рука','▲',5,'Множитель +0,2 за каждую победу подряд. Сгорает при проигрыше.'],
+echo:['Эхо','))',5,'Первый сработавший бонус ставки за ночь платит дважды.'],
+greedy:['Жадный дилер','17',5,'Дилер обязан брать и на 17.'],
+black:['Чёрная полоса','▮▮',4,'После двух проигрышей подряд видишь закрытую карту дилера.'],
+bank:['Копилка','¤',4,'Каждый блэкджек: +1 золотая.'],
+humble:['Скромняга','≤17',4,'Победа с 17 или меньше: +2 золотые.'],
+consol:['Утешительный приз','♡',4,'Перебор: +1 золотая.'],
+interest:['Проценты','%',5,'В конце ночи +1 золотая за каждые 5 неспотраченных (до 5).'],
+twins:['Близнецы','══',5,'Победа рукой, начавшейся с пары: +1 к множителю.'],
+rainbow:['Радуга','♠♥',5,'В выигравшей руке все 4 масти: +2 к множителю.'],
+ladder:['Лестница','▁▃▅',5,'Три ранга подряд в выигравшей руке: множитель +1,5.'],
+mirror:['Зеркальце','◉',4,'3 раза за ночь можно подсмотреть следующую карту.'],
+scissors:['Ножницы','✂\uFE0E',6,'Раз за раздачу разрезать свою карту: считается вполовину, с округлением вниз.'],
+allin:['Ва-банк','×3',5,'Последняя раздача ночи: +2 к множителю при победе, проигрыш ×2.'],
+sleeve:['Рукав','⊂',5,'Раз за ночь спрячь карту и достань в любой следующей раздаче.'],
+swap:['Подмена','⇅',5,'Раз за ночь поменяй свою карту на открытую карту дилера.'],
+lead:['Свинцовый туз','A+',5,'Каждый туз в выигравшей руке: множитель +1.'],
+seven:['Счастливая семёрка','7',4,'Каждая 7 в выигравшей руке: +1 золотая.'],
+mono:['Один цвет','◐',6,'Все карты выигравшей руки одного цвета: +1 к множителю.'],
+tie:['Ничья моя','=',5,'Ничья считается победой.'],
+policy:['Страховой полис','½',6,'После проигрыша возвращается половина основной ставки.'],
+coupon:['Купон','−1',4,'Товары на 1 золотую дешевле, первое обновление за ночь бесплатно.'],
+snow:['Снежный ком','❄\uFE0E',7,'Каждый блэкджек навсегда даёт +0,1 к множителю, пока талисман у тебя.'],
+pocket:['Потайной карман','+1',5,'Четвёртый слот под бонус ставки.']
+};
+const B={
+pp:['Perfect Pairs',4,'Пара в первых двух картах: разные цвета ×3 ставки, один цвет ×5, одна масть ×10.'],
+ladies:['Lucky Ladies',5,'Первые две карты дают 20: ×2, одной масти ×4, две одинаковые ×8, две Q♥ ×50.'],
+royal:['Royal Match',3,'Первые две карты одной масти: ×1 ставки. K и Q одной масти: ×8.'],
+under:['Under 13',3,'Первые две карты в сумме меньше 13 (туз = 1): половина ставки.'],
+over:['Over 13',3,'Первые две карты в сумме больше 13 (туз = 1): половина ставки.'],
+three:['21+3',5,'Две твои + открытая дилера: флеш ×2, стрит ×3, тройка ×10, стрит-флеш ×15, одномастная тройка ×30.'],
+lucky:['Lucky Lucky',5,'Две твои + открытая дилера дают 19–20: ×1, 21: ×2 (одной масти ×5), 6-7-8: ×8 (масть ×20), 7-7-7: ×15 (масть ×50).'],
+rummy:['Rummy',4,'Две твои + открытая дилера: стрит, тройка или одна масть, ×3.'],
+sevens:['Super 7s',4,'Первая карта 7: ×3. Две семёрки: ×10 (масть ×20). Три: ×50 (масть ×200).'],
+match:['Match the Dealer',4,'Каждая твоя карта того же ранга, что открытая дилера: ×2, той же масти ×5.'],
+buster:['Buster',4,'Дилер перебрал: 3–4 карты ×1, 5 — ×2, 6 — ×4, 7 и больше ×10.'],
+insur:['Страховка',3,'У дилера блэкджек: ×3 ставки. Платит даже без победы.'],
+charlie:['Five-Card Charlie',4,'В руке 5 или больше карт без перебора: ×8.']
+};
+const BOSS={
+ties:['Крупье-жадина','все ничьи забирает дилер','все сборки'],
+half:['Скупой кассир','бонусы ставки платят вдвое меньше','все сборки'],
+bj:['Строгий дилер','блэкджек платит 1:1 вместо 3:2','блэкджек'],
+jam:['Фокусник','один из твоих талисманов не работает','все сборки'],
+motley:['Пёстрый стол','«Клеймо масти» не даёт бонус за руку одной масти','одна масть'],
+wash:['Смывка','«Клеймо масти»: −0,5 к множителю за каждую карту этой масти с 3-й по 5-ю','одна масть'],
+cold:['Холодный кассир','в раздаче со сплитом бонусы ставки платят вдвое меньше','пары и сплиты'],
+dupes:['Счётчик дублей','«Близнецы» дают вдвое меньшую прибавку','пары и сплиты'],
+fuse:['Короткий фитиль','«Толпа мелочи» даёт половину, Five-Card Charlie платит ×4','длинная рука'],
+air:['Тяжёлый воздух','если в руке 4 карты и больше, бонусы ставки платят вдвое меньше','длинная рука'],
+rhythm:['Рваный ритм','стрит выше лимита даёт половину прибавки, сорванный стрит −0,5 к множителю','стриты'],
+audit:['Ревизор колоды','каждая «Подмена» и «Рукав» стоят половину ставки','контроль колоды'],
+dtrope:['Крупье с тросом','раз за раздачу дилер при 22–23 сбрасывает последнюю карту','все сборки'],
+tempo:['Лимит темпа','ночь нельзя закрыть досрочно: надо сыграть все раздачи','все сборки'],
+margin:['Двойной счёт','победа с перевесом в 1–2 очка приносит на 25% меньше','все сборки']
+};
+let S,modal=null,pick=[];
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=n=>Math.round(n).toLocaleString('ru-RU');
+const has=id=>S.tal.includes(id)&&S.jammed!==id;
+const planQ=n=>n<=8?TARGETS[n-1]:Math.round(20000*Math.pow(1.8,n-8));
+const planM=n=>MINBET[Math.min(n,8)-1]*(n>8?Math.pow(2,n-8):1);
+function quotaFor(n,chips){
+ let q=n>=3?Math.max(planQ(n),Math.round(chips*1.5)):planQ(n);
+ if(S.devil)q=Math.round(q*1.2);
+ return {q:q+S.debt,m:Math.max(planM(n),n>=3?Math.round(q*.05):0)};
+}
+const minBet=()=>S.mb;
+const target=()=>S.quota;
+const talSlots=()=>S.devil?6:5;
+const mast=id=>S.mastered.includes(id)&&has(id);
+const uses=id=>mast(id)?2:1;
+const boost=(id,v)=>mast(id)?1+(v-1)*2:v;
+const lim=()=>S.blood?23:21;
+const MASTER=['crowd','hot','ladder','lead','snow','frame','twins','rainbow','mono','allin','bank','humble','consol','seven','interest','mirror','rope','sleeve','swap','scissors','brand','brush'];
+const avail=k=>!S.tal.includes(k)&&!(S.blood&&k==='rubber');
+const sideSlots=()=>S.tal.includes('pocket')?4:3;
+
+const KEY='eightnights-gift';
+let gift=null;
+try{const g=JSON.parse(localStorage.getItem(KEY));if(g&&(T[g.pick]||(Array.isArray(g.offer)&&g.offer.every(k=>T[k]))))gift=g}catch(_){}
+function saveGift(){try{gift?localStorage.setItem(KEY,JSON.stringify(gift)):localStorage.removeItem(KEY)}catch(_){}}
+function endRun(phase){S.phase=phase;gift=phase==='over'&&S.night<=2?{offer:shuffle(Object.keys(T)).slice(0,3)}:null;saveGift()}
+const offerHTML=()=>`<p>К столу подсаживается незнакомец: «Не повезло. Возьми, пригодится». Выбери подарок на следующий забег:</p><div class="grid">${gift.offer.map(k=>`<button data-a="gift" data-id="${k}"><b class="gold">${T[k][0]}</b><br>${T[k][3]}</button>`).join('')}</div>`;
+function newGame(){
+ const deck=[];for(let s=0;s<4;s++)for(let r=1;r<=13;r++)deck.push({r,s});
+ S={night:1,chips:500,gold:4,deck,tal:[],sides:[],bet:100,handsPer:5,streak:0,losses:0,snow:0,
+  bossOrder:shuffle(Object.keys(BOSS)),stats:{hands:0,wins:0,best:0,bought:[]},phase:'bet',cults:[],mastered:[],debt:0,bonus:0,quota:0,mb:10};
+ if(gift&&gift.pick){S.tal.push(gift.pick);S.stats.bought.push(T[gift.pick][0]+' (подарок)')}
+ startNight();
+}
+function startNight(){
+ const nq=quotaFor(S.night,S.chips-S.bonus);S.quota=nq.q;S.mb=nq.m;S.bonus=0;
+ S.handsLeft=S.handsPer-(S.short?2:0);S.handNo=0;S.done=false;S.echoUsed=false;S.ropeUsed=S.sleeveUsed=S.swapUsed=0;S.peeks=mast('mirror')?6:3;
+ S.sleeve=null;S.rerolls=0;S.hands=null;S.dealer=null;S.log=[];S.fired=[];S.sel=null;S.peek=null;
+ S.boss=null;S.jammed=null;
+ const bi={3:0,6:1,8:2}[S.night]??(S.night>8&&S.night%3===0?3:undefined);
+ if(bi!==undefined){S.boss=S.bossOrder[bi%S.bossOrder.length];if(S.boss==='jam')S.jammed=S.tal.length?S.tal[rnd(S.tal.length)]:null}
+ S.phase='bet';S.say=S.boss?'Сегодня играем по моим правилам.':'Ночь длинная. Ставь.';
+ fillShop();clampBet();
+}
+function fillShop(){
+ const sp=shuffle(Object.keys(B).filter(k=>!S.sides.includes(k)));
+ const tp=shuffle(Object.keys(T).filter(avail));
+ S.shop=[];
+ if(sp.length)S.shop.push({k:'b',id:sp[0]});
+ while(S.shop.length<4&&tp.length)S.shop.push({k:'t',id:tp.pop()});
+}
+const price=it=>{const p=(it.k==='t'?T[it.id][2]:B[it.id][1]);return Math.max(1,p-(has('coupon')?1:0))};
+/* Обновление лавки платится фишками: 10% квоты ночи, с каждым разом дороже на столько же. */
+const rerollCost=()=>Math.max(10,Math.round(target()/100)*10)*(S.rerolls+(has('coupon')?0:1));
+const canReroll=()=>{const c=rerollCost();return between()&&(!c||S.chips-c>=(S.done?target():minBet()))};
+const between=()=>S.phase==='bet';
+function clampBet(){const lo=Math.min(minBet(),S.chips);S.bet=Math.max(lo,Math.min(S.bet,S.chips))}
+
+const val=(c,mine)=>c.cut!==undefined?c.cut:c.r===1?11:c.r===0?0:(mine&&S.blood&&c.r>10)?11:Math.min(c.r,10);
+function total(cards,mine){
+ let t=0,a=0,j=0;const L=mine?lim():21;
+ for(const c of cards){if(c.r===0){j++;continue}t+=val(c,mine);if(c.r===1&&c.cut===undefined)a++}
+ if(j){const low=t-10*a+j;return low>L?low:Math.min(L,t+11*j)}
+ const rub=mine&&has('rubber');
+ while(t>L&&a&&!(rub&&t===22)){t-=10;a--}
+ return rub&&t===22?21:t;
+}
+const isBJ=h=>!h.split&&h.cards.length===2&&h.cards.every(c=>c.r>0)&&val(h.cards[0])+val(h.cards[1])===21;
+const red=c=>c.s===1||c.s===2;
+function draw(){
+ if(!S.shoe.length)S.shoe=shuffle(S.deck.map(c=>({...c})));
+ return S.shoe.pop();
+}
+function drawD(){let c=draw();while(c.r===0)c=draw();return c}
+function gild(c){if(has('frame')&&(c.r===12||c.r===13)&&Math.random()<.2)c.golden=true;return c}
+
+function deal(){
+ if(!between()||S.handsLeft<=0)return;
+ clampBet();
+ if(S.bet<1||S.bet>S.chips){S.say='Не хватает фишек на ставку.';return}
+ S.chips-=S.bet;S.baseBet=S.bet;
+ S.handsLeft--;S.handNo++;S.stats.hands++;
+ S.shoe=shuffle(S.deck.map(c=>({...c})));
+ if(S.sleeve){const i=S.shoe.findIndex(c=>c.r===S.sleeve.r&&c.s===S.sleeve.s);if(i>=0)S.shoe.splice(i,1)}
+ const p=[gild(draw())],d=[drawD()];p.push(gild(draw()));d.push(drawD());
+ S.hands=[{cards:p,bet:S.bet,pair:p[0].r>0&&p[0].r===p[1].r}];S.dealer=d;S.act=0;
+ S.first={p:p.map(c=>({...c})),up:{...d[0]},dealerBJ:val(d[0])+val(d[1])===21};
+ S.log=[];S.fired=[];S.sel=null;S.peek=null;S.cutUsed=0;S.swapped=false;S.phase='play';S.say='Твой ход.';
+ S.seeHole=has('black')&&S.losses>=2;
+ if(S.first.dealerBJ||isBJ(S.hands[0]))finish();
+}
+const cur=()=>S.hands[S.act];
+const canCut=()=>has('scissors')&&S.cutUsed<uses('scissors')&&cur().cards.some(c=>c.r>0&&c.cut===undefined);
+const fee=()=>S.boss==='audit'?Math.round(S.baseBet/2):0;
+function payFee(){const f=fee();if(f){S.chips-=f;S.log.push(['bad','Ревизор: −'+fmt(f)])}}
+const canSwap=()=>has('swap')&&S.chips>=fee()&&S.swapUsed<uses('swap')&&cur().cards.some(c=>c.r>0);
+/* Стрит: все карты руки подряд (от трёх), туз снизу или сверху. Сорванный не возвращается. */
+function isRun(cs){
+ if(cs.length<3||cs.some(c=>!c.r))return false;
+ const ok=hi=>{const v=cs.map(c=>hi&&c.r===1?14:c.r);return new Set(v).size===v.length&&Math.max(...v)-Math.min(...v)===v.length-1};
+ return ok(false)||ok(true);
+}
+const strLen=h=>!h.dead&&isRun(h.cards)?h.cards.length:0;
+const strAdd=n=>n<3?0:n===3?1:n===4?9:50*5**(n-5);
+function track(h){const run=isRun(h.cards);if(h.was&&!run)h.dead=true;h.was=run&&!h.dead}
+const over=h=>total(h.cards,true)>lim()&&!strLen(h);
+function checkBust(){
+ const h=cur();track(h);
+ if(!over(h))return false;
+ let roped=false;
+ while(over(h)&&has('rope')&&S.ropeUsed<uses('rope')&&h.cards.length>1&&(!h.dead||total(h.cards.slice(0,-1),true)<=lim())){
+  S.ropeUsed++;h.cards.pop();track(h);S.fired.push('rope');S.say='Трос? Ну ладно.';roped=true;
+ }
+ if(!over(h)){if(roped&&h.doubled&&!S.nerves)next();return false}
+ if(canCut()||canSwap()||canSleeve()){S.say='Перебор. Есть чем спастись?';return true}
+ next();return true;
+}
+function next(){
+ S.sel=null;
+ if(S.act<S.hands.length-1){S.act++;if(S.hands[S.act].splitAces)next();return}
+ finish();
+}
+const bust=()=>over(cur());
+const canDouble=()=>!cur().doubled&&(S.nerves?cur().cards.length>=2:cur().cards.length===2)&&S.chips>=cur().bet&&total(cur().cards,true)<=lim();
+function canSplit(){
+ const h=cur();if(h.cards.length!==2||S.chips<h.bet)return false;
+ const [a,b]=h.cards;if(!a.r||!b.r)return false;
+ if(!S.split4)return S.hands.length===1&&a.r===b.r;
+ return S.hands.length<4&&!h.splitAces&&(a.r===b.r||(a.r>1&&b.r>1&&val(a,true)===val(b,true)));
+}
+const canSurr=()=>S.hands.length===1&&cur().cards.length===2&&!cur().touched;
+function hit(){if(bust())return;cur().touched=true;cur().cards.push(gild(draw()));S.peek=null;checkBust()}
+function stand(){next()}
+function dbl(){
+ if(!canDouble())return;const h=cur();S.chips-=h.bet;h.bet*=2;h.doubled=true;h.touched=true;
+ h.cards.push(gild(draw()));S.peek=null;
+ const i=S.act;if(!checkBust()&&!S.nerves&&S.phase==='play'&&S.act===i)next();
+}
+function split(){
+ if(!canSplit())return;const h=cur(),b=h.cards.pop();S.chips-=h.bet;
+ const pair=h.cards[0].r===b.r;
+ const n={cards:[b],bet:h.bet,split:true,pair};h.split=true;h.pair=pair;
+ h.cards.push(gild(draw()));n.cards.push(gild(draw()));S.hands.splice(S.act+1,0,n);S.peek=null;
+ if(b.r===1){h.splitAces=n.splitAces=true;S.act=S.hands.length-1;finish()}
+}
+function surrender(){if(!canSurr())return;cur().surr=true;finish()}
+function useCard(i){
+ const h=cur(),c=h.cards[i];if(!c)return;
+ if(S.sel==='cut'&&canCut()&&c.r&&c.cut===undefined){c.cut=Math.floor(val(c,true)/2);S.cutUsed++;S.fired.push('scissors')}
+ else if(S.sel==='swap'&&canSwap()&&c.r){h.cards[i]=S.dealer[0];S.dealer[0]=c;delete c.golden;S.swapUsed++;S.swapped=true;S.fired.push('swap');payFee()}
+ else if(S.sel==='sleeve'&&canSleeve()){
+  h.cards.splice(i,1);S.sleeve={r:c.r,s:c.s,hand:S.handNo};S.sleeveUsed++;S.fired.push('sleeve');payFee()}
+ else return;
+ S.sel=null;h.touched=true;
+ const at=S.act;if(!checkBust()&&h.doubled&&!S.nerves&&S.phase==='play'&&S.act===at)next();
+}
+const canSleeve=()=>has('sleeve')&&S.chips>=fee()&&!S.sleeve&&S.sleeveUsed<uses('sleeve')&&cur().cards.length>1;
+const canPull=()=>has('sleeve')&&S.sleeve&&S.sleeve.hand<S.handNo&&!bust();
+function pull(){
+ if(!canPull())return;cur().cards.push(gild({r:S.sleeve.r,s:S.sleeve.s}));cur().touched=true;S.sleeve=null;S.fired.push('sleeve');checkBust();
+}
+function peek(){if(has('mirror')&&S.peeks>0&&S.shoe.length&&!S.peek){S.peek=S.shoe[S.shoe.length-1];S.peeks--;S.fired.push('mirror')}}
+
+const ranksRun=cs=>{const set=new Set(cs.map(c=>c.r).filter(r=>r));if(set.has(1))set.add(14);for(let r=1;r<=12;r++)if(set.has(r)&&set.has(r+1)&&set.has(r+2))return true;return false};
+/* «Клеймо масти»: считается отдельно для каждой руки. */
+function brandBonus(cs,A){
+ const real=cs.filter(c=>c.r);
+ if(cs.length<2||!real.length)return;
+ const lead=Math.max(...[0,1,2,3].map(u=>real.filter(c=>c.s===u).length));
+ if(lead/real.length<.6)return;
+ const k=mast('brand')?2:1,tail=Math.max(0,Math.min(lead,5)-2);
+ A('brand',.5*k,'клеймо: перехват');
+ if(tail)A('brand',.25*tail*k,'клеймо: хвост');
+ if(lead===real.length&&S.boss!=='motley')A('brand',.5*k,'клеймо: чистая масть');
+ if(tail&&S.boss==='wash')A('brand',-.5*tail,'смывка');
+}
+/* «Кисть»: перекрашивает карту колоды в ведущую масть. */
+function brushPaint(){
+ for(let i=0;i<(mast('brush')?2:1);i++){
+  const n=[0,1,2,3].map(u=>S.deck.filter(c=>c.r&&c.s===u).length),top=Math.max(...n);
+  const tops=[0,1,2,3].filter(u=>n[u]===top),u=tops[rnd(tops.length)];
+  let pool=S.deck.filter(c=>c.r&&c.s!==u);
+  if(S.sleeve){const j=pool.findIndex(c=>c.r===S.sleeve.r&&c.s===S.sleeve.s);if(j>=0)pool.splice(j,1)}
+  if(!pool.length)return;
+  const c=pool[rnd(pool.length)],was=RANKS[c.r]+SUITS[c.s];c.s=u;S.fired.push('brush');
+  S.log.push(['dim','Кисть: '+was+' → '+RANKS[c.r]+SUITS[u]]);
+ }
+}
+function winMath(h){
+ let add=1,pen=0;const steps=[],parts=[],cs=h.cards,bj=isBJ(h);
+ const base=bj?(S.boss==='bj'?1:1.5):1;
+ const A=(id,v,label)=>{add+=v;steps.push({label,delta:v});parts.push(label+(v<0?' −':' +')+num(Math.abs(v)));S.tmp.push(id)};
+ S.tmp=[];
+ const sn=strLen(h);if(sn)A('straight',strAdd(sn)*(S.boss==='rhythm'&&total(cs,true)>lim()?.5:1),'стрит '+sn);
+ if(S.boss==='rhythm'&&h.dead)A('rhythm',-.5,'рваный ритм');
+
+ if(has('hot')&&S.streak>0)A('hot',.2*S.streak*uses('hot'),'серия');
+ if(has('crowd')&&cs.length>3)A('crowd',(S.boss==='fuse'?.25:.5)*(cs.length-3)*uses('crowd'),'толпа');
+ if(has('ladder')&&ranksRun(cs))A('ladder',1.5*uses('ladder'),'лестница');
+ const aces=cs.filter(c=>c.r===1).length;if(has('lead')&&aces)A('lead',aces*uses('lead'),'тузы');
+ if(has('snow')&&S.snow)A('snow',.1*S.snow*uses('snow'),'снежный ком');
+ if(has('brand'))brandBonus(cs,A);
+ if(has('frame')&&cs.some(c=>c.golden))A('frame',boost('frame',1.5)-1,'золото');
+ if(has('twins')&&h.pair)A('twins',(boost('twins',2)-1)*(S.boss==='dupes'?.5:1),'близнецы');
+ if(has('rainbow')&&new Set(cs.filter(c=>c.r).map(c=>c.s)).size===4)A('rainbow',boost('rainbow',3)-1,'радуга');
+ if(has('mono')&&cs.length>1&&cs.every(c=>c.r&&red(c)===red(cs[0])))A('mono',boost('mono',2)-1,'один цвет');
+ if(has('allin')&&S.handsLeft===0)A('allin',boost('allin',3)-1,'ва-банк');
+ for(const u of S.cults)if(cs.some(c=>c.s===u))A('cult',.5,'культ '+SUITS[u]);
+ if(S.short)A('short',1,'короткая ночь');
+ if(S.blind)A('blind',.75,'вслепую');
+ if(S.passive){pen=.5;steps.push({label:'живу пассивом',delta:-.5});parts.push('живу пассивом −0,5');S.tmp.push('passive')}
+ const mult=Math.max(0,add-pen),profit=Math.round(h.bet*mult*base);
+ const text='ставка '+fmt(h.bet)+' × множитель '+num(mult)+(parts.length?' ('+parts.join(', ')+')':'')+(base!==1?' × блэкджек 1,5':'');
+ return {profit,text,table:add,steps,base,mult};
+}
+const num=v=>String(Math.round(v*100)/100).replace('.',',');
+
+function sideMult(id){
+ const [a,b]=S.first.p,u=S.first.up,tri=[a,b,u];
+ const pair=a.r===b.r,suited=a.s===b.s;
+ const flush=tri.every(c=>c.s===a.s),trips=tri.every(c=>c.r===a.r);
+ const rs=tri.map(c=>c.r).sort((x,y)=>x-y),straight=(rs[1]===rs[0]+1&&rs[2]===rs[1]+1)||(rs[0]===1&&rs[1]===12&&rs[2]===13);
+ const low=(a.r>9?10:a.r)+(b.r>9?10:b.r);
+ if((!a.r||!b.r)&&!['buster','insur','charlie'].includes(id))return 0;
+ switch(id){
+  case 'pp':return pair?(suited?10:red(a)===red(b)?5:3):0;
+  case 'ladies':{if(total([a,b])!==20)return 0;const qh=c=>c.r===12&&c.s===1;
+   if(qh(a)&&qh(b))return S.first.dealerBJ?100:50;return pair&&suited?8:suited?4:2}
+  case 'royal':return suited?((a.r===12&&b.r===13)||(a.r===13&&b.r===12)?8:1):0;
+  case 'under':return low<13?.5:0;
+  case 'over':return low>13?.5:0;
+  case 'three':return flush&&trips?30:flush&&straight?15:trips?10:straight?3:flush?2:0;
+  case 'rummy':return straight||trips||flush?3:0;
+  case 'lucky':{const t=total(tri),s=rs.join();
+   if(s==='7,7,7')return flush?50:15;if(s==='6,7,8')return flush?20:8;
+   return t===21?(flush?5:2):(t===19||t===20)?1:0}
+  case 'sevens':{if(a.r!==7)return 0;if(b.r!==7)return 3;const c=S.hands[0].cards[S.hands[0].split?1:2];
+   if(c&&c.r===7&&c!==b)return flush3(a,b,c)?200:50;return suited?20:10}
+  case 'match':return [a,b].reduce((n,c)=>n+(c.r===u.r?(c.s===u.s?5:2):0),0);
+  case 'buster':{const n=S.dealer.length;return total(S.dealer)>21?({3:1,4:1,5:2,6:4}[n]||10):0}
+  case 'insur':return S.first.dealerBJ?3:0;
+  case 'charlie':return S.hands.some(h=>h.cards.length>=5&&total(h.cards,true)<=lim())?8:0;
+ }
+ return 0;
+}
+const flush3=(a,b,c)=>a.s===b.s&&b.s===c.s;
+
+function finish(){
+ S.phase='bet';S.sel=null;S.peek=null;
+ const hs=S.hands,dBJ=S.first.dealerBJ&&!S.swapped;
+ const alive=hs.some(h=>!h.surr&&total(h.cards,true)<=lim()&&!(isBJ(h)));
+ const before=S.chips,dealer0=S.dealer.slice(),ev=[];
+ if(!dBJ&&(alive||S.sides.includes('buster'))){
+  const stop=()=>{const t=total(S.dealer);return t>17||(t===17&&!has('greedy'))};
+  let roped=false;
+  for(;;){
+   if(!stop()){const c=drawD();S.dealer.push(c);ev.push({add:c});continue}
+   const d=total(S.dealer);
+   if(S.boss==='dtrope'&&!roped&&(d===22||d===23)){roped=true;S.dealer.pop();ev.push({drop:true});S.log.push(['bad','Крупье с тросом сбросил свою последнюю карту']);continue}
+   break;
+  }
+ }
+ if(has('greedy'))S.fired.push('greedy');
+ const dt=total(S.dealer);
+ let wins=0,table=null;const won=[],winRows=[],sideRows=[];
+ hs.forEach((h,i)=>{
+  const t=total(h.cards,true),name=hs.length>1?'Рука '+(i+1)+': ':'';
+  let res;
+  if(h.surr)res='surr';else if(t>lim())res=strLen(h)?'win':'bust';
+  else if(dBJ)res=isBJ(h)?'push':'lose';
+  else if(isBJ(h))res='win';
+  else if(dt>21||t>dt)res='win';else if(t<dt)res='lose';else res='push';
+  if(res==='push'){
+   if(S.boss==='ties')res='lose';else if(has('tie')){res='win';S.fired.push('tie')}
+  }
+  if(res==='win'){
+   const m=winMath(h);wins++;let margin=false;
+   if(S.boss==='margin'&&t<=lim()&&dt<=21&&t-dt>=1&&t-dt<=2){m.profit=Math.round(m.profit*.75);m.text+=' × двойной счёт 0,75';margin=true}
+   winRows.push({name:hs.length>1?'Рука '+(i+1):'',steps:m.steps,mult:m.mult,base:m.base,margin,bet:h.bet,profit:m.profit,bj:isBJ(h),str:strLen(h)});won.push(h);if(table===null)table=m.table;S.chips+=h.bet+m.profit;S.fired.push(...S.tmp);
+   S.log.push(['good',name+'+'+fmt(m.profit)+' · '+m.text]);
+   S.streak++;S.losses=0;S.stats.wins++;S.stats.best=Math.max(S.stats.best,m.profit);
+   if(isBJ(h)){if(has('bank'))addGold(uses('bank'),'bank');if(has('snow')){S.snow++;S.fired.push('snow')}}
+   if(has('humble')&&t<=17)addGold(2*uses('humble'),'humble');
+   const sv=h.cards.filter(c=>c.r===7).length;if(has('seven')&&sv)addGold(sv*uses('seven'),'seven');
+   const real=h.cards.filter(c=>c.r);
+   if(has('xerox')&&real.length){const c=real[rnd(real.length)];S.deck.push({r:c.r,s:c.s});S.log.push(['dim','Ксерокс: в колоду добавлена '+RANKS[c.r]+SUITS[c.s]]);S.fired.push('xerox')}
+   if(has('brush'))brushPaint();
+  }else if(res==='push'){S.chips+=h.bet;S.log.push(['dim',name+'ничья, ставка вернулась'])}
+  else if(res==='surr'){S.chips+=Math.floor(h.bet/2);S.log.push(['bad',name+'сдался, вернулась половина']);S.streak=0;S.losses++}
+  else{
+   let lost=h.bet;
+   if(has('allin')&&S.handsLeft===0){const x=Math.min(h.bet,S.chips);S.chips-=x;lost+=x;S.fired.push('allin')}
+   if(has('policy')){const back=Math.floor(h.bet/2);S.chips+=back;lost-=back;S.fired.push('policy')}
+   S.log.push(['bad',name+(res==='bust'?'перебор':'проигрыш')+' −'+fmt(lost)]);
+   S.streak=0;S.losses++;
+   if(res==='bust'&&has('consol'))addGold(uses('consol'),'consol');
+  }
+ });
+ const share=wins/hs.length;
+ for(const id of S.sides){
+  /* Бонусы платят только при победе; «Страховка» — исключение. */
+  const ins=id==='insur';if(!wins&&!ins)continue;
+  let m=sideMult(id);
+  if(id==='charlie')m=won.some(h=>h.cards.length>=5&&total(h.cards,true)<=lim())?(S.boss==='fuse'?4:8):0;
+  if(!m)continue;
+  const parts=[];
+  if(has('echo')&&!S.echoUsed){m*=2;S.echoUsed=true;S.fired.push('echo');parts.push('эхо: S×2')}
+  const M=wins?table:1,part=ins?1:share;
+  let p=S.baseBet*(m+M-1)*part;
+  let text='ставка '+fmt(S.baseBet)+' × (S '+num(m)+' + M_общ '+num(M)+' − 1)';
+  if(part!==1)text+=' × доля '+wins+'/'+hs.length;
+  if(S.boss==='half'){p*=.5;text+=' × кассир 0,5'}
+  if(S.boss==='cold'&&hs.length>1){p*=.5;text+=' × холодный кассир 0,5'}
+  if(S.boss==='air'&&hs.some(h=>h.cards.length>=4)){p*=.5;text+=' × тяжёлый воздух 0,5'}
+  if(S.passive){p*=1.5;text+=' × пассив 1,5'}
+  p=Math.round(p);S.chips+=p;sideRows.push({name:B[id][0],p,echo:parts.length>0});S.fired.push('b_'+id);S.log.push(['good',B[id][0]+': +'+fmt(p)+' · '+text+(parts.length?' ('+parts.join(', ')+')':'')]);S.stats.best=Math.max(S.stats.best,p);
+ }
+ const net=S.log.filter(l=>l[0]==='good').length;
+ S.say=net?['Везёт тебе.','Хм. Ещё разок.','Только не привыкай.'][rnd(3)]:['Казино всегда ждёт.','Бывает.','Ставь дальше.'][rnd(3)];
+ S.done=S.handsLeft<=0||(S.chips<Math.min(minBet(),target())&&S.chips<target());
+ clampBet();
+ startFx({before,after:S.chips,dealer0,ev,wins,hands:hs.length,winRows,sideRows});
+}
+function addGold(n,id){S.gold+=n;S.fired.push(id);S.log.push(['gold',T[id][0]+': +'+n+' золотых'])}
+
+function endNight(){
+ if(!between()||(S.boss==='tempo'&&!S.done))return;
+ if(S.chips<target()){if(S.done){endRun('over');modal=null}return}
+ let g=5+S.handsLeft;
+ if(has('interest'))g+=Math.min(5,Math.floor(S.gold/5))*uses('interest');
+ S.gold+=g;S.earned=g;modal=null;S.paid=S.debt;S.chips-=S.debt;S.debt=0;
+ if(S.night===8){endRun('win');return}
+ goCall();
+}
+function goCall(skip){
+ S.callRerolled=false;
+ const n=r=>S.deck.some(c=>c.r===r);
+ const pool=['gold','hand','k4','a4','seven4','chips','alch','loan'];
+ if(n(2))pool.push('no2');if(n(3))pool.push('no3');if(n(11))pool.push('noJ');
+ if(S.tal.length<talSlots())pool.push('gift');
+ const suits=[0,1,2,3].filter(u=>!S.cults.includes(u));
+ if(suits.length){pool.push('cult');S.cultSuit=suits[rnd(suits.length)]}
+ if(!S.blood&&!S.tal.includes('rubber'))pool.push('blood');
+ if(S.tal.some(k=>MASTER.includes(k)&&!S.mastered.includes(k)))pool.push('master');
+ for(const k of ['devil','joker','split4','nerves','passive','short','blind'])if(!S[k])pool.push(k);
+ const fresh=skip?pool.filter(k=>!skip.includes(k)):pool;
+ S.calls=shuffle(fresh.length>=3?fresh:pool).slice(0,3);S.phase='call';
+}
+const CALLS={
+ gold:['5 золотых фишек','Можно сразу потратить в лавке.'],
+ hand:['Лишняя раздача','+1 раздача в каждую следующую ночь.'],
+ no2:['Долой двойки','Все двойки исчезают из колоды.'],
+ no3:['Долой тройки','Все тройки исчезают из колоды.'],
+ noJ:['Долой вальтов','Все вальты исчезают из колоды.'],
+ k4:['Королевская свита','+4 короля в колоду.'],
+ a4:['Тузы в рукаве','+4 туза в колоду.'],
+ seven4:['Счастливая пачка','+4 семёрки в колоду.'],
+ chips:['Конверт','+20% к твоим фишкам. Квоту не поднимает.'],
+ gift:['Подарок','Случайный талисман бесплатно.'],
+ cult:['Культ','Выигрыш руки с этой мастью: +0,5 к множителю.'],
+ blood:['Малая кровь','Перебор только после 23, но J, Q, K считаются за 11.'],
+ devil:['Сделка с дьяволом','Шестой слот под талисман, квоты на 20% выше.'],
+ master:['Мастер','Один твой талисман действует вдвое сильнее.'],
+ alch:['Алхимия','Все карты одного ранга превращаются в другой (не в туза).'],
+ joker:['Джокеры','4 джокера в колоду: сами принимают лучшее значение от 1 до 11.'],
+ split4:['Без границ','Сплит любых карт равной стоимости, до 4 рук.'],
+ nerves:['Стальные нервы','Удвоение при любом числе карт, потом можно брать ещё.'],
+ passive:['Живу пассивом','Пассивные бонусы ×1,5, множитель руки −0,5.'],
+ short:['Короткая ночь','На 2 раздачи меньше, +1 к множителю руки.'],
+ blind:['Вслепую','Обе карты дилера скрыты, +0,75 к множителю руки.'],
+ loan:['Ростовщик','+50% фишек сейчас. Долг 160% от займа добавится к следующей квоте и спишется после ночи.']
+};
+const callName=id=>CALLS[id][0]+(id==='cult'?' '+SUITS[S.cultSuit]+'\uFE0E':'');
+const nextNight=()=>{S.night++;startNight()};
+function takeCall(id){
+ const add=r=>{for(let u=0;u<4;u++)S.deck.push({r,s:u})},rm=r=>S.deck=S.deck.filter(c=>c.r!==r);
+ if(id==='gold')S.gold+=5;if(id==='hand')S.handsPer++;
+ if(id==='no2')rm(2);if(id==='no3')rm(3);if(id==='noJ')rm(11);
+ if(id==='k4')add(13);if(id==='a4')add(1);if(id==='seven4')add(7);
+ if(id==='chips'){S.bonus=Math.round(S.chips*.2);S.chips+=S.bonus}
+ if(id==='loan'){S.bonus=Math.round(S.chips*.5);S.chips+=S.bonus;S.debt=Math.round(S.bonus*1.6)}
+ if(id==='gift'){const p=shuffle(Object.keys(T).filter(avail));if(p[0]){S.tal.push(p[0]);S.stats.bought.push(T[p[0]][0])}}
+ if(id==='cult')S.cults.push(S.cultSuit);
+ if(id==='joker'){S.joker=true;for(let k=0;k<4;k++)S.deck.push({r:0,s:4})}
+ if(['blood','devil','split4','nerves','passive','short','blind'].includes(id))S[id]=true;
+ if(id==='master'||id==='alch'){S.phase='pick';S.pickMode=id;S.from=null;return}
+ nextNight();
+}
+function pickOption(v){
+ if(S.phase!=='pick')return;
+ if(S.pickMode==='master'){S.mastered.push(v);nextNight();return}
+ if(S.from===null){S.from=+v;return}
+ S.deck.forEach(c=>{if(c.r===S.from)c.r=+v});nextNight();
+}
+function pickHTML(){
+ const b=(v,t)=>`<button data-a="pick" data-id="${v}">${t}</button>`;
+ if(S.pickMode==='master')return `<div class="panel"><h2>Мастер: какой талисман усилить?</h2><div class="row">${S.tal.filter(k=>MASTER.includes(k)&&!S.mastered.includes(k)).map(k=>b(k,T[k][0])).join('')}</div></div>`;
+ const have=[...new Set(S.deck.map(c=>c.r).filter(r=>r))].sort((x,y)=>x-y);
+ const list=S.from===null?have:[2,3,4,5,6,7,8,9,10,11,12,13].filter(r=>r!==S.from);
+ return `<div class="panel"><h2>Алхимия: ${S.from===null?'какой ранг превратить?':'во что превратить '+RANKS[S.from]+'?'}</h2><div class="row">${list.map(r=>b(r,RANKS[r])).join('')}</div></div>`;
+}
+const bonusLine=()=>{const l=S.cults.map(u=>'Культ '+SUITS[u]+'\uFE0E');for(const k of ['blood','devil','joker','split4','nerves','passive','short','blind'])if(S[k])l.push(CALLS[k][0]);S.mastered.forEach(k=>l.push('Мастер: '+T[k][0]));if(S.debt)l.push('Долг '+fmt(S.debt));return l.length?`<p class="dim" style="text-align:center;margin:0 0 4px">${l.join(' · ')}</p>`:''};
+function buy(i){
+ const it=S.shop[i];if(!it||!between())return;
+ const list=it.k==='t'?S.tal:S.sides,max=it.k==='t'?talSlots():sideSlots(),c=price(it);
+ if(S.gold<c||list.length>=max)return;
+ S.gold-=c;list.push(it.id);S.shop[i]=null;
+ if(it.k==='b'){S.stats.bought.push(B[it.id][0])}else S.stats.bought.push(T[it.id][0]);
+}
+function reroll(){if(!canReroll())return;S.chips-=rerollCost();S.rerolls++;fillShop();clampBet()}
+function rerollCalls(){if(S.phase!=='call'||S.callRerolled||S.gold<3)return;S.gold-=3;goCall(S.calls);S.callRerolled=true}
+function sell(k,id){
+ if(!between())return;
+ if(k==='t'){if(id==='pocket'&&S.sides.length>3)return;S.tal=S.tal.filter(x=>x!==id);S.mastered=S.mastered.filter(x=>x!==id);S.gold+=Math.floor(T[id][2]/2)}
+ else{S.sides=S.sides.filter(x=>x!==id);S.gold+=Math.floor(B[id][1]/2)}
+ modal=null;
+}
+
+const cardHTML=(c,clickI)=>{
+ const cls='card'+(red(c)?' red':'')+(c.golden?' golden':'')+(c.cut!==undefined?' cut':'')+(clickI!==undefined?' pick':'');
+ const inner=c.r?`<span>${RANKS[c.r]}</span><span>${SUITS[c.s]}\uFE0E</span>`:'<span>★</span><span style="font-size:10px">джокер</span>';
+ return clickI!==undefined?`<button class="${cls}" data-a="use" data-i="${clickI}">${inner}</button>`:`<span class="${cls}" data-v="${c.cut??''}">${inner}</span>`;
+};
+function dealerSVG(){
+ const bad=S.log.some(l=>l[0]==='good');
+ const r=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+ return `<svg width="64" height="64" viewBox="0 0 16 16" shape-rendering="crispEdges" role="img" aria-label="Дилер">`
+ +r(4,0,8,3,'#111')+r(2,3,12,1,'#111')+r(4,4,8,7,S.boss?'#c97b6a':'#e0b08a')+r(5,6,2,1,'#111')+r(9,6,2,1,'#111')
+ +(bad?r(6,9,4,1,'#5a1c22'):r(6,8,1,1,'#5a1c22')+r(7,9,2,1,'#5a1c22')+r(9,8,1,1,'#5a1c22'))
+ +r(3,11,10,5,'#1c1822')+r(7,11,2,4,'#f7f1e1')+r(6,11,4,1,'#b5251c')+`</svg>`;
+}
+function tableHTML(){
+ const playing=S.phase==='play';
+ let items='';
+ for(let i=0;i<talSlots();i++){const id=S.tal[i];
+  items+=id?`<button class="item${!fx&&S.fired.includes(id)?' fired':''}" data-a="info" data-k="t" data-id="${id}" ${S.jammed===id?'style="opacity:.35"':''}><b>${T[id][1]}</b>${T[id][0]}</button>`:`<div class="item empty">пусто</div>`}
+ let dealer='';
+if(fx){
+  const back='<span class="card back">?</span>';
+  const show=fx.cards.map((c,i)=>fx.flipped||i>1||!fx.hid[i]);
+  dealer=`<div class="cards">${fx.cards.map((c,i)=>`<span class="${fx.drop===i?'fxdrop':fx.fresh.includes(i)?'fxin':''}">${show[i]?cardHTML(c):back}</span>`).join(' ')}</div><div class="${fx.fresh.length?'fxflash':''}">Дилер: ${show.every(Boolean)?total(fx.cards):show[0]?val(fx.cards[0]):'?'}</div>`;
+ }else if(S.dealer){
+  const back='<span class="card back">?</span>';
+  const show=S.dealer.map((c,i)=>!playing||(i===0?!S.blind:S.seeHole));
+  const txt=!playing?total(S.dealer):S.blind?(S.seeHole?'? + '+val(S.dealer[1]):'?'):S.seeHole?total(S.dealer):val(S.dealer[0]);
+  dealer=`<div class="cards">${S.dealer.map((c,i)=>show[i]?cardHTML(c):back).join(' ')}</div><div>Дилер: ${txt}</div>`;
+ }else dealer='<div class="cards"></div>';
+ let hands='<div class="cards"></div>';
+ if(S.hands)hands=S.hands.map((h,i)=>{const act=playing&&i===S.act;
+  return `<div class="hand${act&&S.hands.length>1?' act':''}"><div class="cards">${h.cards.map((c,j)=>cardHTML(c,act&&S.sel&&(S.sel!=='cut'||c.cut===undefined)?j:undefined)).join(' ')}</div><div>${total(h.cards,true)} · ставка ${fmt(h.bet)}${strLen(h)?' · <span class="gold">стрит '+strLen(h)+' +'+fmt(strAdd(strLen(h)))+'</span>':h.dead?' · <span class="dim">стрит сорван</span>':''}</div></div>`}).join('');
+ let sides='';
+ for(let i=0;i<sideSlots();i++){const id=S.sides[i];
+  if(!id){sides+='<button class="side empty" data-a="shop">Пустой слот<br><span class="dim">купить в лавке</span></button>';continue}
+  sides+=`<button class="side on${!fx&&S.fired.includes('b_'+id)?' hit':''}" data-a="info" data-k="b" data-id="${id}">${B[id][0]}<br><span class="dim">пассивный</span></button>`}
+ return `<div class="table"><div class="dealer">${dealerSVG()}<div class="say">${fx?'Смотрим…':S.say}</div></div>${dealer}<div class="items">${items}</div>${hands}<div class="sides">${sides}</div></div>`;
+}
+function controlsHTML(){
+ let h='';
+ if(fx)return '<div class="panel"><p class="dim">'+(fx.stage==='dealer'?'Дилер играет… Нажми на стол, чтобы ускорить.':'Подсчёт выигрыша…')+'</p></div>';
+ if(S.phase==='play'){
+  const w=bust()?null:winMath(cur());
+  h+=w?`<p>Если выиграешь: <span class="good">+${fmt(w.profit)}</span><br><span class="dim">${w.text}</span></p>`:'<p class="bad">Перебор. Спасайся или сдавай руку.</p>';
+  const sn=strLen(cur());if(sn)h+=`<p class="gold">${total(cur().cards,true)>lim()?'Стрит выше '+lim()+': «Забрать стрит» выигрывает сразу. Добор не по порядку — перебор.':'Стрит жив: +'+fmt(strAdd(sn))+' к множителю, если выиграешь у дилера.'} Следующий шаг: +${fmt(strAdd(sn+1))}.</p>`;
+  h+=`<div class="row"><button class="main" data-a="hit" ${bust()?'disabled':''}>Взять</button><button class="main" data-a="stand">${bust()?'Сдаться с перебором':strLen(cur())&&total(cur().cards,true)>lim()?'Забрать стрит':'Хватит'}</button><button data-a="dbl" ${canDouble()?'':'disabled'}>Удвоить</button><button data-a="split" ${canSplit()?'':'disabled'}>Сплит</button><button data-a="surr" ${canSurr()?'':'disabled'}>Сдаться</button></div>`;
+  let x='';
+  const b=(sel,txt)=>`<button data-a="sel" data-id="${sel}" ${S.sel===sel?'class="main"':''}>${txt}</button>`;
+  if(canCut())x+=b('cut','Ножницы');
+  if(canSwap())x+=b('swap','Подмена');
+  if(canSleeve())x+=b('sleeve','В рукав');
+  if(canPull())x+=`<button data-a="pull">Из рукава: ${S.sleeve.r?RANKS[S.sleeve.r]+SUITS[S.sleeve.s]:'джокер'}</button>`;
+  if(has('mirror'))x+=`<button data-a="peek" ${S.peeks&&!S.peek?'':'disabled'}>Зеркальце (${S.peeks})</button>`;
+  if(x)h+=`<div class="row" style="margin-top:8px">${x}</div>`;
+  if(S.sel)h+='<p class="gold">Нажми на свою карту.</p>';
+  if(S.peek)h+=`<p class="gold">Следующая карта: ${S.peek.r?RANKS[S.peek.r]+SUITS[S.peek.s]:'джокер'}</p>`;
+ }else{
+  if(S.log.length)h+='<div class="log" aria-live="polite">'+S.log.map(l=>`<div class="${l[0]}">${l[1]}</div>`).join('')+'</div>';
+  if(S.done){
+   h+=`<p style="margin-top:8px">${S.chips>=target()?'Цель взята, раздачи кончились.':'Цель не набрана.'}</p><button class="main" data-a="end">${S.chips>=target()?'Закончить ночь':'Итоги забега'}</button>`;
+  }else{
+   const q=(a,t)=>`<button data-a="bet" data-id="${a}">${t}</button>`;
+   h+=`<div class="row" style="margin:8px 0">${q('min','мин')}${q('down','−')}<span>Ставка <b class="gold">${fmt(S.bet)}</b></span>${q('up','+')}${q('quarter','¼')}${q('half','½')}${q('all','всё')}</div>`;
+   h+=`<div class="row"><button class="main" data-a="deal">Раздать</button>${S.chips>=target()&&S.boss!=='tempo'?`<button data-a="end">Уйти сейчас (+${S.handsLeft} за раздачи)</button>`:''}</div>`;
+  }
+ }
+ return `<div class="panel">${h}</div>`;
+}
+function modalHTML(){
+ if(!modal)return '';
+ let h='';
+ if(modal.t==='shop'){
+  h=`<h2>Лавка · <span class="gold">${S.gold} золотых</span></h2>`;
+  if(!between())h+='<p class="bad">Во время раздачи покупать нельзя.</p>';
+  h+=`<p class="dim">Талисманы ${S.tal.length}/${talSlots()} · бонусы ставки ${S.sides.length}/${sideSlots()}. Свой товар можно продать: нажми на него на столе.</p><div class="grid">`;
+  S.shop.forEach((it,i)=>{
+   if(!it){h+='<div class="good-box dim">куплено</div>';return}
+   const d=it.k==='t'?T[it.id]:B[it.id],full=it.k==='t'?S.tal.length>=talSlots():S.sides.length>=sideSlots();
+   h+=`<div class="good-box"><div><span class="dim">${it.k==='t'?'талисман':'бонус ставки'}</span><br><b class="gold">${d[0]}</b><br>${it.k==='t'?d[3]:d[2]}</div><button data-a="buy" data-i="${i}" ${between()&&!full&&S.gold>=price(it)?'':'disabled'}>${full?'нет места':'Купить за '+price(it)}</button></div>`});
+  h+=`</div><div class="row"><button data-a="reroll" ${canReroll()?'':'disabled'}>Обновить товары (${fmt(rerollCost())} фишек)</button><button class="main" data-a="close">Закрыть</button></div>`;
+ }else if(modal.t==='info'){
+  const {k,id}=modal,d=k==='t'?T[id]:B[id];
+  const back=Math.floor((k==='t'?d[2]:d[1])/2);
+  h=`<h2>${d[0]}</h2><p>${k==='t'?d[3]:d[2]}</p>${S.jammed===id?'<p class="bad">Сегодня не работает.</p>':''}<div class="row">${id==='spray'?`<button class="main" data-a="spray" ${between()&&has('spray')?'':'disabled'}>Использовать</button>`:''}<button data-a="sell" data-k="${k}" data-id="${id}" ${between()&&!(id==='pocket'&&S.sides.length>3)?'':'disabled'}>Продать за ${back}</button><button data-a="close">Закрыть</button></div>`;
+ }else if(modal.t==='deck'||modal.t==='spray'){
+  const sp=modal.t==='spray';
+  h=`<h2>${sp?'Баллончик: выбери до 3 карт':'Твоя колода'} (${S.deck.length})</h2>`;
+  for(let s=0;s<4;s++){
+   h+='<div>'+S.deck.map((c,i)=>[c,i]).filter(x=>x[0].s===s).sort((a,b)=>a[0].r-b[0].r).map(([c,i])=>{
+    const cls='mini'+(red(c)?' red':'')+(pick.includes(i)?' pick':'');
+    return sp?`<button class="${cls}" data-a="pickc" data-i="${i}">${RANKS[c.r]}${SUITS[c.s]}\uFE0E</button>`:`<span class="${cls}">${RANKS[c.r]}${SUITS[c.s]}\uFE0E</span>`}).join('')+'</div>';
+  }
+  const jk=S.deck.filter(c=>!c.r).length;if(jk)h+=`<div>Джокеры: ${jk}</div>`;
+  if(sp)h+=`<p style="margin-top:8px">Перекрасить выбранные (${pick.length}) в:</p><div class="row">${SUITS.map((x,i)=>`<button data-a="paint" data-i="${i}" ${pick.length?'':'disabled'}>${x}\uFE0E</button>`).join('')}</div>`;
+  h+='<div class="row" style="margin-top:8px"><button class="main" data-a="close">Закрыть</button></div>';
+ }else if(modal.t==='help'){
+  h=`<h2>Как играть</h2><p>8 ночей. В каждую за несколько раздач нужно набрать целевое число фишек. Фишки переходят дальше.</p><p>С 3 ночи квота равна большему из двух: плановой цели или твоим фишкам × 1,5. Минимальная ставка тогда около 5% квоты.</p><p>Блэкджек: набери больше дилера, но не больше 21. Туз 1 или 11, картинки 10. Блэкджек платит 3:2. Дилер берёт до 17.</p><p>За пройденную ночь: 5 золотых и ещё по 1 за каждую неиспользованную раздачу. Золотые тратятся в лавке между раздачами. Обновление товаров в лавке стоит фишки. Между ночами можно один раз заменить варианты звонка за 3 золотых.</p><p><b>Стрит:</b> если все карты руки (от трёх) идут подряд, к множителю прибавляется: 3 карты +1, 4 — +9, 5 — +50, дальше ×5 за карту. Пока стрит жив, перебора нет. Не выше лимита играешь против дилера; выше лимита «Забрать стрит» выигрывает сразу. Туз снизу или сверху, повтор ранга и джокер рвут стрит. Сорванный стрит не возвращается.</p><p>После победы открывается подсчёт: первый клик, пробел или Enter показывает всё сразу, второй закрывает.</p><p>При переборе сначала срабатывает трос, потом можно спастись ножницами, подменой или рукавом.</p><p><b>Множитель руки:</b> 1 за победу плюс все прибавки талисманов, стрита и ночи. Блэкджек умножает итог на 1,5.</p><p><b>Бонусы ставки</b> работают сами и платят только при победе: исходная ставка × (свой множитель S + M_общ − 1), где M_общ — 1 плюс прибавки первой выигравшей руки. При сплите умножается на долю выигравших рук. «Страховка» платит и без победы.</p><p>Если забег кончился на 1 или 2 ночи, незнакомец предложит талисман на следующий.</p><p>На 3, 6 и 8 ночь садится особый дилер.</p><div class="row"><button class="main" data-a="close">Понятно</button><button data-a="new">Начать заново</button></div>`;
+ }
+ return `<div class="modal"><div class="box" role="dialog">${h}</div></div>`;
+}
+function report(){
+ return `Восемь ночей: ${S.phase==='over'?'проиграл':'прошёл'} на ночи ${S.night}. Фишки ${S.chips}, цель ${target()}. Раздач ${S.stats.hands}, побед ${S.stats.wins}, лучший выигрыш ${S.stats.best}. Купил: ${S.stats.bought.join(', ')||'ничего'}.`;
+}
+/* Анимация: расчёт уже сделан в finish(), здесь только показ. */
+let fx=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function startFx(d){
+ if(window.NOFX)return;
+ const f=fx={...d,cards:d.dealer0.slice(),flipped:false,chips:d.before,stage:'dealer',fast:false,done:false,fresh:[],drop:null,hid:[!!S.blind,!S.seeHole]};
+ const wait=async ms=>{await sleep(f.fast?Math.min(ms,110):ms);return fx===f};
+ await Promise.resolve();render();
+ if(!await wait(400))return;
+ f.flipped=true;f.fresh=[0,1].filter(i=>f.hid[i]);render();
+ for(const e of f.ev){
+  if(!await wait(500))return;
+  if(e.add){f.cards.push(e.add);f.fresh=[f.cards.length-1]}
+  else{f.drop=f.cards.length-1;f.fresh=[];render();if(!await wait(500))return;f.cards.pop();f.drop=null}
+  render();
+ }
+ if(!await wait(350))return;
+ if(!f.winRows.length&&!f.sideRows.length){fx=null;render();return}
+ f.stage='plaque';f.fresh=[];render();openPlaque(f);
+}
+function openPlaque(f){
+ const rows=[];let total=0;
+ const row=(html,mult,cls='')=>rows.push({html,mult,cls});
+ for(const w of f.winRows){
+  total+=w.profit;
+  if(w.name)row(w.name,null,'fxhead');
+  let m=1;row('<span>Победа</span><b>1</b>',1);
+  for(const st of w.steps){m+=st.delta;row(`<span>${st.label}</span><b class="${st.delta<0?'bad':'good'}">${st.delta<0?'−':'+'}${num(Math.abs(st.delta))}</b>`,Math.max(0,m))}
+  if(w.base!==1)row(`<span>блэкджек</span><b class="good">×${num(w.base)}</b>`,null);
+  if(w.margin)row('<span>двойной счёт</span><b class="bad">×0,75</b>',null);
+  row(`<span>ставка ${fmt(w.bet)}</span><b class="gold">+${fmt(w.profit)}</b>`,null,'fxsum');
+ }
+ if(f.sideRows.length)row('Бонусы ставки',null,'fxhead');
+ for(const x of f.sideRows){total+=x.p;row(`<span>${x.name}${x.echo?' · эхо':''}</span><b class="gold">+${fmt(x.p)}</b>`,null)}
+ const title=!f.wins?'БОНУС':f.winRows.some(w=>w.bj)?'БЛЭКДЖЕК!':f.winRows.some(w=>w.str)?'СТРИТ!':f.hands>1?'СПЛИТ '+f.wins+'/'+f.hands:'ПОБЕДА';
+ const o=document.createElement('div');o.id='fxover';
+ o.innerHTML=`<div class="fxbox" role="dialog" aria-label="Подсчёт выигрыша"><h2>${title}</h2>${rows.map(r=>`<div class="fxrow ${r.cls}">${r.html}</div>`).join('')}${f.wins?'<div class="fxmult">Множитель <b id="fxm">1</b></div>':''}<div class="fxtotal gold" id="fxt">+0</div><div class="dim" id="fxc">&nbsp;</div><button class="main" id="fxbtn">Пропустить</button></div>`;
+ document.body.appendChild(o);
+ const els=o.querySelectorAll('.fxrow'),mEl=o.querySelector('#fxm'),tEl=o.querySelector('#fxt');
+ const setM=v=>{if(!mEl||v===null||mEl.textContent===num(v))return;mEl.textContent=num(v);mEl.classList.remove('jump');void mEl.offsetWidth;mEl.classList.add('jump')};
+ f.complete=()=>{
+  if(f.done)return;f.done=true;
+  els.forEach(e=>e.classList.add('on'));
+  setM([...rows].reverse().find(r=>r.mult!==null)?.mult??null);
+  tEl.textContent='+'+fmt(total);f.chips=f.after;
+  o.querySelector('#fxc').textContent='Фишки: '+fmt(f.after);o.querySelector('#fxbtn').textContent='Дальше';render();
+ };
+ f.close=()=>{o.remove();fx=null;render()};
+ (async()=>{
+  for(let i=0;i<rows.length;i++){
+   await sleep(300);if(fx!==f||f.done)return;
+   els[i].classList.add('on');els[i].scrollIntoView({block:'nearest'});setM(rows[i].mult);
+  }
+  await sleep(300);if(fx!==f||f.done)return;
+  const t0=performance.now();
+  const tick=now=>{if(fx!==f||f.done)return;const k=Math.min(1,(now-t0)/500);tEl.textContent='+'+fmt(total*k);k<1?requestAnimationFrame(tick):f.complete()};
+  requestAnimationFrame(tick);
+ })();
+}
+function fxInput(onTable){
+ if(fx.stage==='plaque'){if(fx.complete)fx.done?fx.close():fx.complete()}
+ else if(onTable)fx.fast=true;
+}
+document.addEventListener('keydown',e=>{
+ if(!fx||(e.key!==' '&&e.key!=='Enter'))return;
+ e.preventDefault();if(!e.repeat)fxInput(true);
+});
+function render(){
+ const app=document.getElementById('app');
+ if(!S){app.innerHTML=`<div class="panel" style="margin-top:40px"><h1>Восемь ночей</h1><p>Блэкджек-рогалик. Демка.</p><p class="dim">Подпольный стол, дилер напротив и долг, который растёт каждую ночь.</p>${gift&&gift.offer?offerHTML():'<button class="main" data-a="new">Сесть за стол</button>'}</div>`;return}
+ let h=`<div class="top"><span>Ночь ${S.night}${S.night<=8?' из 8':''}</span><span>Фишки <b class="gold">${fmt(fx?fx.chips:S.chips)}</b> / ${fmt(target())}</span><span>Раздач: ${S.handsLeft}</span><span>Мин: ${fmt(minBet())}</span></div><div class="bar"><i style="width:${Math.min(100,(fx?fx.chips:S.chips)/target()*100)}%"></i></div>`;
+ if(S.phase==='call'){
+  h+=`<div class="panel"><h2>Звонит телефон…</h2><p>Ночь пройдена, +${S.earned} золотых (всего ${S.gold}).${S.paid?' Долг '+fmt(S.paid)+' списан.':''} Выбери одно:</p><div class="grid">${S.calls.map(c=>`<button data-a="call" data-id="${c}"><b class="gold">${callName(c)}</b><br>${CALLS[c][1]}</button>`).join('')}</div><div class="row"><button data-a="recall" ${!S.callRerolled&&S.gold>=3?'':'disabled'}>${S.callRerolled?'Варианты уже заменены':'Другие варианты (3 золотых)'}</button></div><p class="dim">Следующая квота: ${fmt(quotaFor(S.night+1,S.chips).q)}</p></div>`;
+ }else if(S.phase==='pick'){
+  h+=pickHTML();
+ }else if(S.phase==='over'||S.phase==='win'){
+  h+=`<div class="panel"><h2>${S.phase==='win'?'Ты обыграл все восемь ночей':'Забег окончен'}</h2><p>${report()}</p>${gift&&gift.offer?offerHTML():''}<div class="row">${gift&&gift.offer?'':'<button class="main" data-a="new">Новый забег</button>'}${S.phase==='win'?'<button data-a="endless">Играть дальше (бесконечный режим)</button>':''}<button data-a="copy">Скопировать итог</button></div><p id="copied" aria-live="polite"></p></div>`;
+ }else{
+  if(S.boss)h+=`<div class="boss">${BOSS[S.boss][0]}: ${BOSS[S.boss][1]}${BOSS[S.boss][2]?' · бьёт по: '+BOSS[S.boss][2]:''}${S.jammed?' ('+T[S.jammed][0]+')':''}</div>`;
+  h+=bonusLine()+tableHTML()+controlsHTML();
+  if(!fx)h+=`<div class="row" style="margin-top:8px"><button data-a="shop">Лавка (${S.gold} золотых)</button><button data-a="deck">Колода</button><button data-a="help">Правила</button></div>`;
+ }
+ app.innerHTML=h+modalHTML();
+}
+document.addEventListener('click',e=>{
+ if(fx){fxInput(!!e.target.closest('.table'));return}
+ const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
+ const a=b.dataset.a,id=b.dataset.id,i=+b.dataset.i;
+ if(a==='new'){modal=null;newGame()}
+ else if(a==='gift'){gift={pick:id};saveGift();modal=null;newGame()}
+ else if(a==='deal')deal();else if(a==='hit')hit();else if(a==='stand')stand();else if(a==='dbl')dbl();
+ else if(a==='split')split();else if(a==='surr')surrender();
+ else if(a==='sel')S.sel=S.sel===id?null:id;else if(a==='use')useCard(i);else if(a==='pull')pull();else if(a==='peek')peek();
+ else if(a==='bet'){
+  const step=minBet(),c=S.chips;
+  S.bet={min:step,down:S.bet-step,up:S.bet+step,quarter:Math.floor(c/4),half:Math.floor(c/2),all:c}[id];clampBet()}
+ else if(a==='pick')pickOption(id);else if(a==='end')endNight();else if(a==='call')takeCall(id);
+ else if(a==='shop')modal={t:'shop'};else if(a==='deck')modal={t:'deck'};else if(a==='help')modal={t:'help'};
+ else if(a==='info')modal={t:'info',k:b.dataset.k,id};
+ else if(a==='close'){modal=null;pick=[]}
+ else if(a==='buy')buy(i);else if(a==='reroll')reroll();else if(a==='recall')rerollCalls();else if(a==='sell')sell(b.dataset.k,id);
+ else if(a==='spray'){pick=[];modal={t:'spray'}}
+ else if(a==='pickc'){pick=pick.includes(i)?pick.filter(x=>x!==i):pick.length<3?[...pick,i]:pick}
+ else if(a==='paint'&&pick.length){pick.forEach(k=>S.deck[k].s=i);S.tal=S.tal.filter(x=>x!=='spray');pick=[];modal=null}
+ else if(a==='endless')goCall();
+ else if(a==='copy'){const t=report(),done=()=>document.getElementById('copied').textContent='Скопировано',fail=()=>document.getElementById('copied').textContent='Не вышло, выдели текст выше вручную';
+  try{navigator.clipboard.writeText(t).then(done,fail)}catch(_){fail()}return}
+ render();
+});
+render();
+</script>
+</body>
+</html>
