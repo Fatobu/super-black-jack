@@ -3,12 +3,14 @@ extends RefCounted
 ## Чистые правила блэкджека: карты, колода, подсчёт очков.
 
 const LIMIT := 21
+const BLOOD_LIMIT := 23  # «Малая кровь»: лимит игрока
+const JOKER := 0  # ранг джокера; масти у него нет
 const SUITS: Array[String] = ["♠", "♥", "♦", "♣"]
 const RANKS: Array[String] = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 
 
 class Card extends RefCounted:
-	var rank: int  # 1 — туз, 11..13 — J, Q, K
+	var rank: int  # 0 — джокер, 1 — туз, 11..13 — J, Q, K
 	var suit: int  # индекс в SUITS
 	var golden := false
 	var cut_value := -1  # после «Ножниц» карта стоит столько, ранг не меняется
@@ -20,6 +22,9 @@ class Card extends RefCounted:
 	func is_red() -> bool:
 		return suit == 1 or suit == 2
 
+	func is_joker() -> bool:
+		return rank == JOKER
+
 	func is_cut() -> bool:
 		return cut_value >= 0
 
@@ -28,11 +33,15 @@ class Card extends RefCounted:
 			return cut_value
 		return 11 if rank == 1 else mini(rank, 10)
 
+	## При «Малой крови» J, Q, K игрока стоят 11.
+	func player_value(blood: bool) -> int:
+		return 11 if blood and rank > 10 and not is_cut() else value()
+
 	func copy() -> Card:
 		return Card.new(rank, suit)
 
 	func title() -> String:
-		return RANKS[rank] + SUITS[suit]
+		return "джокер" if is_joker() else RANKS[rank] + SUITS[suit]
 
 
 static func new_deck() -> Array[Card]:
@@ -43,14 +52,25 @@ static func new_deck() -> Array[Card]:
 	return deck
 
 
-## rubber — «Резиновое очко»: 22 считается как 21.
-static func total(cards: Array[Card], rubber := false) -> int:
+static func new_joker() -> Card:
+	return Card.new(JOKER, SUITS.size())
+
+
+## rubber — «Резиновое очко»: 22 считается как 21. blood — «Малая кровь»: до 23, картинки по 11.
+static func total(cards: Array[Card], rubber := false, blood := false) -> int:
+	var limit := BLOOD_LIMIT if blood else LIMIT
 	var sum := 0
 	var aces := 0
+	var jokers := 0
 	for card in cards:
-		sum += card.value()
+		sum += card.player_value(blood)
 		aces += int(card.rank == 1 and not card.is_cut())
-	while sum > LIMIT and aces > 0 and not (rubber and sum == 22):
+		jokers += int(card.is_joker())
+	if jokers > 0:
+		# Джокер сам берёт лучшее значение от 1 до 11.
+		var low := sum - 10 * aces + jokers
+		return low if low > limit else mini(limit, sum + 11 * jokers)
+	while sum > limit and aces > 0 and not (rubber and sum == 22):
 		sum -= 10
 		aces -= 1
 	return LIMIT if rubber and sum == 22 else sum
@@ -70,6 +90,8 @@ static func erase_match(cards: Array[Card], like: Card) -> void:
 
 ## Все карты руки подряд, от трёх; туз снизу или сверху, без перехода K-A-2.
 static func is_straight(cards: Array[Card]) -> bool:
+	if cards.any(func(card: Card) -> bool: return card.is_joker()):
+		return false
 	return cards.size() >= 3 and (_is_run(cards, 1) or _is_run(cards, 14))
 
 

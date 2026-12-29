@@ -126,15 +126,21 @@ size = Vector3(0.42, 0.02, 0.42)
 size = Vector3(0.42, 0.03, 0.12)
 
 [sub_resource type="BoxMesh" id="box_21"]
-size = Vector3(0.72, 0.06, 0.92)
+size = Vector3(0.42, 0.02, 0.42)
 
 [sub_resource type="BoxMesh" id="box_22"]
-size = Vector3(0.5, 0.24, 0.7)
+size = Vector3(0.42, 0.03, 0.12)
 
 [sub_resource type="BoxMesh" id="box_23"]
-size = Vector3(1.3, 0.004, 1.1)
+size = Vector3(0.72, 0.06, 0.92)
 
 [sub_resource type="BoxMesh" id="box_24"]
+size = Vector3(0.5, 0.24, 0.7)
+
+[sub_resource type="BoxMesh" id="box_25"]
+size = Vector3(1.3, 0.004, 1.1)
+
+[sub_resource type="BoxMesh" id="box_26"]
 size = Vector3(1.26, 0.006, 1.06)
 
 [sub_resource type="CylinderMesh" id="chip"]
@@ -374,6 +380,34 @@ text = ""
 font_size = 48
 outline_size = 16
 
+[node name="Hand3" type="Node3D" parent="Table/PlayerZone"]
+visible = false
+
+[node name="Cards" type="Node3D" parent="Table/PlayerZone/Hand3"]
+
+[node name="Info" type="Label3D" parent="Table/PlayerZone/Hand3"]
+transform = Transform3D(1, 0, 0, 0, 0.76604, 0.64279, 0, -0.64279, 0.76604, 0, 0.1, -0.6)
+pixel_size = 0.0025
+modulate = Color(0.9373, 0.902, 0.8235, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = ""
+font_size = 48
+outline_size = 16
+
+[node name="Hand4" type="Node3D" parent="Table/PlayerZone"]
+visible = false
+
+[node name="Cards" type="Node3D" parent="Table/PlayerZone/Hand4"]
+
+[node name="Info" type="Label3D" parent="Table/PlayerZone/Hand4"]
+transform = Transform3D(1, 0, 0, 0, 0.76604, 0.64279, 0, -0.64279, 0.76604, 0, 0.1, -0.6)
+pixel_size = 0.0025
+modulate = Color(0.9373, 0.902, 0.8235, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = ""
+font_size = 48
+outline_size = 16
+
 [node name="TalismanTray" type="Node3D" parent="Table"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -1.78, 0, 0.78)
 
@@ -492,17 +526,40 @@ text = "пусто"
 font_size = 36
 outline_size = 0
 
+[node name="Slot6" type="Node3D" parent="Table/TalismanTray"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.48, 0.05, -0.33)
+visible = false
+
+[node name="Base" type="MeshInstance3D" parent="Table/TalismanTray/Slot6"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.01, -0.04)
+mesh = SubResource("box_21")
+surface_material_override/0 = SubResource("mat_slot")
+
+[node name="Plate" type="MeshInstance3D" parent="Table/TalismanTray/Slot6"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.015, 0.24)
+mesh = SubResource("box_22")
+surface_material_override/0 = SubResource("mat_brass")
+
+[node name="Name" type="Label3D" parent="Table/TalismanTray/Slot6"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.05, 0.24)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = "пусто"
+font_size = 36
+outline_size = 0
+
 [node name="Deck" type="Node3D" parent="Table"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 1.75, 0, -1.75)
 
 [node name="Shoe" type="MeshInstance3D" parent="Table/Deck"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.03, 0)
-mesh = SubResource("box_21")
+mesh = SubResource("box_23")
 surface_material_override/0 = SubResource("mat_wood")
 
 [node name="Cards" type="MeshInstance3D" parent="Table/Deck"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.18, 0)
-mesh = SubResource("box_22")
+mesh = SubResource("box_24")
 surface_material_override/0 = SubResource("mat_card_back")
 
 [node name="ChipsZone" type="Node3D" parent="Table"]
@@ -510,12 +567,12 @@ transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 1.78, 0, 0.8)
 
 [node name="Border" type="MeshInstance3D" parent="Table/ChipsZone"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
-mesh = SubResource("box_23")
+mesh = SubResource("box_25")
 surface_material_override/0 = SubResource("mat_line")
 
 [node name="Surface" type="MeshInstance3D" parent="Table/ChipsZone"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
-mesh = SubResource("box_24")
+mesh = SubResource("box_26")
 surface_material_override/0 = SubResource("mat_zone")
 
 [node name="Info" type="Label3D" parent="Table/ChipsZone"]
@@ -901,6 +958,31 @@ monitoring = false
 [node name="Shape" type="CollisionShape3D" parent="Table/TalismanTray/Slot5/Area"]
 shape = SubResource("slot_shape")
 
+[node name="Card" type="MeshInstance3D" parent="Table/TalismanTray/Slot6"]
+transform = Transform3D(1, 0, 0, 0, 0.86603, -0.5, 0, 0.5, 0.86603, 0, 0.13, -0.04)
+visible = false
+mesh = SubResource("talisman_card")
+surface_material_override/0 = SubResource("mat_talisman")
+
+[node name="Title" type="Label3D" parent="Table/TalismanTray/Slot6/Card"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
+pixel_size = 0.002
+modulate = Color(0.1098, 0.09412, 0.1333, 1)
+text = ""
+font_size = 28
+outline_size = 0
+line_spacing = -6.0
+autowrap_mode = 2
+width = 205.0
+
+[node name="Area" type="Area3D" parent="Table/TalismanTray/Slot6"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.12, 0.03)
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Table/TalismanTray/Slot6/Area"]
+shape = SubResource("slot_shape")
+
 [node name="FinishButton" type="Button" parent="UI/Root/Actions/Row"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(150, 44)
@@ -912,6 +994,18 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(130, 44)
 layout_mode = 2
 text = "Лавка"
+
+[node name="BonusLabel" type="Label" parent="UI/Root"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 16.0
+offset_top = 76.0
+offset_right = 336.0
+offset_bottom = 100.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.6627, 0.6078, 0.7412, 1)
+autowrap_mode = 2
 
 [node name="Situational" type="VBoxContainer" parent="UI/Root"]
 layout_mode = 1

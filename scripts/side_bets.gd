@@ -21,8 +21,11 @@ static func pay(game: GameState, result: GameState.RoundResult) -> void:
 			game.echo_used = true
 			result.fired.append("echo")
 		# Прибавки первой выигравшей руки усиливают и доп. ставку; после сплита платит доля побед.
-		var hand_bonus := result.first_win_multiplier - 1.0 if won else 0.0
-		var amount := roundi(game.base_bet * (rate + hand_bonus) * (1.0 if id == "insur" else share))
+		var hand_multiplier := result.first_win_multiplier if won else 1.0
+		var payout := game.base_bet * (rate + hand_multiplier - 1.0) * (1.0 if id == "insur" else share)
+		if game.has_rule("passive"):
+			payout *= 1.5
+		var amount := roundi(payout)
 		game.chips += amount
 		result.fired.append(id)
 		result.side_payouts.append({"id": id, "amount": amount, "echo": echoed})
@@ -33,6 +36,9 @@ static func multiplier(game: GameState, id: String) -> float:
 	var a := game.first_cards[0]
 	var b := game.first_cards[1]
 	var up := game.first_cards[2]  # открытая карта дилера
+	# Джокер не собирает пар, мастей и сумм.
+	if (a.is_joker() or b.is_joker()) and not id in ["buster", "insur"]:
+		return 0.0
 	var pair := a.rank == b.rank
 	var suited := a.suit == b.suit
 	var flush := suited and b.suit == up.suit
@@ -88,7 +94,7 @@ static func multiplier(game: GameState, id: String) -> float:
 static func _charlie(game: GameState, result: GameState.RoundResult) -> float:
 	for i in game.hands.size():
 		var out := result.hands[i]
-		if out.outcome == GameState.Outcome.WIN and game.hands[i].cards.size() >= 5 and out.total <= Blackjack.LIMIT:
+		if out.outcome == GameState.Outcome.WIN and game.hands[i].cards.size() >= 5 and out.total <= game.limit():
 			return 8.0
 	return 0.0
 

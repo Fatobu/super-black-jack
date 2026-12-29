@@ -55,7 +55,7 @@ class HandResult extends RefCounted:
 class RoundResult extends RefCounted:
 	var hands: Array[HandResult] = []
 	var wins := 0
-	var first_win_multiplier := 1.0  # усиливает доп. ставки
+	var first_win_multiplier := 1.0  # усиливает доп. ставки, без штрафа «Живу пассивом»
 	var dealer_total := 0
 	var chips_before := 0  # фишки до расчёта, ставки уже списаны
 	var fired: Array[String] = []  # сработавшие талисманы
@@ -94,20 +94,56 @@ var shop_items: Array[String] = []  # "" — товар куплен
 var peeks_left := 0
 var peeked_card: Blackjack.Card  # что показало «Зеркальце», до следующей карты
 var sleeve_card: Blackjack.Card  # лежит в «Рукаве»
+var hands_per_night := GameData.HANDS_PER_NIGHT
+var cults: Array[int] = []  # масти, дающие прибавку к множителю
+var rules: Array[String] = []  # взятые бонусы, меняющие правила (GameData.RULES)
+var mastered: Array[String] = []  # талисманы, усиленные «Мастером»
+var debt := 0  # долг ростовщику: входит в квоту, списывается после ночи
+var call_options: Array[String] = []  # бонусы звонка на выбор
+var call_cult_suit := 0  # масть, которую предлагает «Культ»
+var call_purge_rank := 0  # ранг, который предлагает убрать «Долой»
+var call_pick := ""  # бонус, ждущий второго выбора: master или alch
+var call_rerolled := false
+var call_note := ""  # что дал последний звонок
 var night_reward := 0
+var debt_paid := 0
 var night_closed := false  # квота взята, звонок ведёт в следующую ночь
 
 var _shoe: Array[Blackjack.Card] = []
-var _rope_used := false
-var _cut_used := false
-var _swap_used := false
-var _sleeve_used := false
+var _rope_uses := 0
+var _cut_uses := 0
+var _swap_uses := 0
+var _sleeve_uses := 0
+var _alchemy_from := 0
 var _sleeve_fresh := false  # спрятана в этой раздаче, доставать рано
 var _rerolls := 0
+var _bonus_chips := 0  # фишки звонка не поднимают следующую квоту
 
 
 func has_talisman(id: String) -> bool:
 	return talismans.has(id)
+
+
+func has_rule(id: String) -> bool:
+	return rules.has(id)
+
+
+## Во сколько раз сильнее действует талисман.
+func uses(id: String) -> int:
+	return 2 if mastered.has(id) else 1
+
+
+## Больше этого — перебор. У дилера всегда 21.
+func limit() -> int:
+	return Blackjack.BLOOD_LIMIT if has_rule("blood") else Blackjack.LIMIT
+
+
+func talisman_slots() -> int:
+	return GameData.DEVIL_SLOTS if has_rule("devil") else GameData.TALISMAN_SLOTS
+
+
+func night_hands() -> int:
+	return hands_per_night - (GameData.SHORT_NIGHT_CUT if has_rule("short") else 0)
 
 
 func side_slots() -> int:
@@ -127,6 +163,15 @@ func new_run() -> void:
 	streak = 0
 	losses = 0
 	snow = 0
+	hands_per_night = GameData.HANDS_PER_NIGHT
+	cults.clear()
+	rules.clear()
+	mastered.clear()
+	call_pick = ""
+	debt = 0
+	call_options.clear()
+	call_note = ""
+	_bonus_chips = 0
 	shop_is_open = false
 	_start_night()
 	start_night_call()
@@ -135,16 +180,17 @@ func new_run() -> void:
 func _start_night() -> void:
 	phase = Phase.BET
 	night_closed = false
-	var terms := _night_terms(night, chips)
+	var terms := _night_terms(night, chips - _bonus_chips)
+	_bonus_chips = 0
 	quota = terms.x
 	min_bet = terms.y
-	hands_left = GameData.HANDS_PER_NIGHT
+	hands_left = night_hands()
 	night_done = false
-	_rope_used = false
-	_swap_used = false
-	_sleeve_used = false
+	_rope_uses = 0
+	_swap_uses = 0
+	_sleeve_uses = 0
 	sleeve_card = null
-	peeks_left = GameData.PEEKS_PER_NIGHT
+	peeks_left = GameData.PEEKS_PER_NIGHT * uses("mirror")
 	echo_used = false
 	hands.clear()
 	dealer_cards.clear()
@@ -156,10 +202,11 @@ func _start_night() -> void:
 func _night_terms(for_night: int, with_chips: int) -> Vector2i:
 	var plan := GameData.QUOTAS[for_night - 1]
 	var low := GameData.MIN_BETS[for_night - 1]
-	if for_night < 3:
-		return Vector2i(plan, low)
-	var q := maxi(plan, roundi(with_chips * 1.5))
-	return Vector2i(q, maxi(low, roundi(q * 0.05)))
+	# С третьей ночи квота растёт вместе с фишками.
+	var q := plan if for_night < 3 else maxi(plan, roundi(with_chips * 1.5))
+	if has_rule("devil"):
+		q = roundi(q * 1.2)
+	return Vector2i(q + debt, low if for_night < 3 else maxi(low, roundi(q * 0.05)))
 
 
 func start_night_call() -> void:
@@ -182,9 +229,184 @@ func call_terms() -> Vector2i:
 	return _night_terms(call_night(), chips)
 
 
+## Звонок без выбора (перед первой ночью) просто заканчивается.
 func end_night_call() -> void:
-	if phase != Phase.CALL:
+	if phase == Phase.CALL and call_options.is_empty() and call_pick == "":
+		_leave_call()
+
+
+## Берёт один из предложенных бонусов и начинает следующую ночь.
+func take_call(id: String) -> void:
+	if phase != Phase.CALL or not call_options.has(id):
 		return
+	call_note = call_title(id)
+	call_options.clear()
+	if id in ["master", "alch"]:
+		call_pick = id
+		_alchemy_from = 0
+		changed.emit()
+		return
+	_apply_call(id)
+	_leave_call()
+
+
+## Варианты второго выбора: id талисманов для «Мастера», ранги для «Алхимии».
+func pick_options() -> Array:
+	if call_pick == "master":
+		return _masterable()
+	if call_pick != "alch":
+		return []
+	if _alchemy_from == 0:
+		return _deck_ranks()
+	return range(2, 14).filter(func(rank: int) -> bool: return rank != _alchemy_from)
+
+
+## Ранг, который «Алхимия» превращает; 0 — ещё не выбран.
+func alchemy_from() -> int:
+	return _alchemy_from
+
+
+func choose_pick(value: Variant) -> void:
+	if not pick_options().has(value):
+		return
+	if call_pick == "master":
+		mastered.append(value)
+		call_note += ": %s" % GameData.item(value)["name"]
+	elif _alchemy_from == 0:
+		_alchemy_from = value
+		changed.emit()
+		return
+	else:
+		for card in deck:
+			if card.rank == _alchemy_from:
+				card.rank = value
+		call_note += ": %s → %s" % [Blackjack.RANKS[_alchemy_from], Blackjack.RANKS[value]]
+	call_pick = ""
+	_leave_call()
+
+
+func can_reroll_call() -> bool:
+	return phase == Phase.CALL and not call_options.is_empty() and not call_rerolled \
+			and gold >= GameData.CALL_REROLL_COST
+
+
+func reroll_call() -> void:
+	if not can_reroll_call():
+		return
+	gold -= GameData.CALL_REROLL_COST
+	_roll_call(call_options.duplicate())
+	call_rerolled = true
+	changed.emit()
+
+
+func call_title(id: String) -> String:
+	var bonus_name: String = GameData.CALL_BONUSES[id]["name"]
+	match id:
+		"cult":
+			return "%s %s" % [bonus_name, Blackjack.SUITS[call_cult_suit]]
+		"purge":
+			return "%s %s" % [bonus_name, GameData.PURGE_NAMES[call_purge_rank]]
+	return bonus_name
+
+
+## Предлагает три бонуса; при замене прежние не повторяются.
+func _roll_call(skip: Array[String] = []) -> void:
+	call_rerolled = false
+	var free_suits: Array[int] = [0, 1, 2, 3]
+	free_suits = free_suits.filter(func(suit: int) -> bool: return not cults.has(suit))
+	if not free_suits.is_empty():
+		call_cult_suit = free_suits.pick_random()
+	# Ранг берётся только из тех, что ещё есть в колоде.
+	call_purge_rank = _deck_ranks().pick_random()
+	var pool := _call_pool().filter(func(id: String) -> bool: return not skip.has(id))
+	pool.shuffle()
+	call_options.assign(pool.slice(0, GameData.CALL_CHOICES))
+
+
+## Бонусы, которые сейчас имеют смысл.
+func _call_pool() -> Array[String]:
+	var pool: Array[String] = []
+	for id: String in GameData.CALL_BONUSES:
+		var fits := true
+		match id:
+			"purge":
+				fits = _deck_ranks().size() > 1
+			"master":
+				fits = not _masterable().is_empty()
+			"blood":
+				fits = not has_talisman("rubber")
+			"gift":
+				fits = has_room("rope")
+			"cult":
+				fits = cults.size() < Blackjack.SUITS.size()
+		if fits and not has_rule(id):
+			pool.append(id)
+	return pool
+
+
+func _apply_call(id: String) -> void:
+	match id:
+		"gold":
+			gold += 5
+		"hand":
+			hands_per_night += 1
+		"purge":
+			_remove_rank(call_purge_rank)
+		"k4":
+			_add_rank(13)
+		"a4":
+			_add_rank(1)
+		"seven4":
+			_add_rank(7)
+		"chips":
+			_give_chips(0.2)
+		"loan":
+			_give_chips(0.5)
+			debt = roundi(_bonus_chips * 1.6)
+			call_note += ", долг %s" % GameData.fmt(debt)
+		"gift":
+			var gift: String = _pick_new(GameData.TALISMANS, talismans, 1)[0]
+			talismans.append(gift)
+			call_note += ": %s" % GameData.item(gift)["name"]
+		"cult":
+			cults.append(call_cult_suit)
+		_:
+			rules.append(id)
+			if id == "joker":
+				for i in GameData.JOKERS:
+					deck.append(Blackjack.new_joker())
+
+
+func _give_chips(part: float) -> void:
+	_bonus_chips = roundi(chips * part)
+	chips += _bonus_chips
+	call_note += ": +%s фишек" % GameData.fmt(_bonus_chips)
+
+
+func _masterable() -> Array[String]:
+	return talismans.filter(func(id: String) -> bool: return id in GameData.MASTERABLE and not mastered.has(id))
+
+
+## Ранги, которые есть в колоде, без джокера.
+func _deck_ranks() -> Array[int]:
+	var ranks: Array[int] = []
+	for card in deck:
+		if not card.is_joker() and not ranks.has(card.rank):
+			ranks.append(card.rank)
+	ranks.sort()
+	return ranks
+
+
+func _remove_rank(rank: int) -> void:
+	deck = deck.filter(func(card: Blackjack.Card) -> bool: return card.rank != rank)
+
+
+func _add_rank(rank: int) -> void:
+	for suit in Blackjack.SUITS.size():
+		deck.append(Blackjack.Card.new(rank, suit))
+
+
+func _leave_call() -> void:
 	if night_closed:
 		night += 1
 		_start_night()
@@ -201,8 +423,12 @@ func can_finish_night() -> bool:
 func finish_night() -> void:
 	if not can_finish_night():
 		return
-	if chips < quota or night == GameData.NIGHTS:
-		var won := chips >= quota
+	var won := chips >= quota
+	if won:
+		debt_paid = debt
+		chips -= debt
+		debt = 0
+	if not won or night == GameData.NIGHTS:
 		phase = Phase.WIN if won else Phase.OVER
 		run_ended.emit(won)
 		changed.emit()
@@ -210,6 +436,7 @@ func finish_night() -> void:
 	night_reward = 5 + hands_left + TalismanEffects.night_gold(self)
 	gold += night_reward
 	night_closed = true
+	_roll_call()
 	start_night_call()
 
 
@@ -243,15 +470,28 @@ func can_double() -> bool:
 	if not can_hit():
 		return false
 	var hand := current_hand()
-	return not hand.doubled and hand.cards.size() == 2 and chips >= hand.bet
+	var size_fits := hand.cards.size() == 2 or (has_rule("nerves") and hand.cards.size() > 2)
+	return not hand.doubled and size_fits and chips >= hand.bet and total_of(hand) <= limit()
 
 
 ## Делится одна пара одного ранга, один раз за раздачу.
+## «Без границ»: любые карты равной стоимости, до четырёх рук.
 func can_split() -> bool:
-	if phase != Phase.PLAY or hands.size() > 1:
+	if phase != Phase.PLAY:
 		return false
 	var hand := current_hand()
-	return hand.cards.size() == 2 and hand.cards[0].rank == hand.cards[1].rank and chips >= hand.bet
+	if hand.cards.size() != 2 or chips < hand.bet:
+		return false
+	var a := hand.cards[0]
+	var b := hand.cards[1]
+	if a.is_joker() or b.is_joker():
+		return false
+	if not has_rule("split4"):
+		return hands.size() == 1 and a.rank == b.rank
+	if hands.size() >= GameData.MAX_HANDS:
+		return false
+	var blood := has_rule("blood")
+	return a.rank == b.rank or (a.rank > 1 and b.rank > 1 and a.player_value(blood) == b.player_value(blood))
 
 
 func current_hand() -> Hand:
@@ -259,12 +499,16 @@ func current_hand() -> Hand:
 
 
 func total_of(hand: Hand) -> int:
-	return Blackjack.total(hand.cards, has_talisman("rubber"))
+	return _total(hand.cards)
+
+
+func _total(cards: Array[Blackjack.Card]) -> int:
+	return Blackjack.total(cards, has_talisman("rubber"), has_rule("blood"))
 
 
 ## Живой стрит выше лимита — не перебор.
 func is_bust(hand: Hand) -> bool:
-	return total_of(hand) > Blackjack.LIMIT and hand.straight() == 0
+	return total_of(hand) > limit() and hand.straight() == 0
 
 
 func deal() -> void:
@@ -273,11 +517,9 @@ func deal() -> void:
 	base_bet = bet
 	chips -= bet
 	hands_left -= 1
-	_shoe = _build_shoe()
-	if sleeve_card:
-		Blackjack.erase_match(_shoe, sleeve_card)
+	_fill_shoe()
 	_sleeve_fresh = false
-	_cut_used = false
+	_cut_uses = 0
 	dealer_cards.clear()
 	var hand := Hand.new()
 	hand.bet = bet
@@ -285,8 +527,8 @@ func deal() -> void:
 	active_hand = 0
 	for i in 2:
 		_draw_to(hand)
-		dealer_cards.append(_shoe.pop_back())
-	hand.pair = hand.cards[0].rank == hand.cards[1].rank
+		dealer_cards.append(_draw_for_dealer())
+	hand.pair = hand.cards[0].rank == hand.cards[1].rank and not hand.cards[0].is_joker()
 	# Копии: «Ножницы» и «Подмена» не меняют условия доп. ставок.
 	first_cards = [hand.cards[0].copy(), hand.cards[1].copy(), dealer_cards[0].copy()]
 	dealer_had_blackjack = Blackjack.is_blackjack(dealer_cards)
@@ -333,34 +575,36 @@ func split() -> void:
 	chips -= first.bet
 	second.bet = first.bet
 	second.cards.append(first.cards.pop_back())
-	var aces := first.cards[0].rank == 1
-	hands.append(second)
-	for hand in hands:
-		hand.pair = true
+	var same_rank := first.cards[0].rank == second.cards[0].rank
+	var aces := second.cards[0].rank == 1
+	hands.insert(active_hand + 1, second)
+	for hand: Hand in [first, second]:
+		hand.pair = same_rank
 		hand.from_split = true
 		hand.split_aces = aces
 		_draw_to(hand)
 	if aces:
-		active_hand = hands.size() - 1
-		_finish_round()
+		_next_hand()
 	changed.emit()
 
 
-## Рука изменилась: перебор ждёт спасения, если есть чем; удвоенная рука на этом закончена.
+## Рука изменилась: перебор ждёт спасения, если есть чем; удвоенная рука на этом закончена,
+## если нет «Стальных нервов».
 func _after_change(hand: Hand) -> void:
 	_check_hand(hand)
 	if is_bust(hand):
 		if not can_rescue():
 			_next_hand()
-	elif hand.doubled:
+	elif hand.doubled and not has_rule("nerves"):
 		_next_hand()
 
 
 func _next_hand() -> void:
-	if active_hand < hands.size() - 1:
+	while active_hand < hands.size() - 1:
 		active_hand += 1
-	else:
-		_finish_round()
+		if not current_hand().split_aces:
+			return
+	_finish_round()
 
 
 ## Каждая раздача идёт из заново перетасованной копии колоды.
@@ -372,9 +616,30 @@ func _build_shoe() -> Array[Blackjack.Card]:
 	return shoe
 
 
+## Спрятанной в рукаве карты в раздаче нет.
+func _fill_shoe() -> void:
+	_shoe = _build_shoe()
+	if sleeve_card:
+		Blackjack.erase_match(_shoe, sleeve_card)
+
+
+func _draw_card() -> Blackjack.Card:
+	if _shoe.is_empty():
+		_fill_shoe()
+	return _shoe.pop_back()
+
+
+## Джокеры дилеру не достаются, он берёт следующую карту.
+func _draw_for_dealer() -> Blackjack.Card:
+	var card := _draw_card()
+	while card.is_joker():
+		card = _draw_card()
+	return card
+
+
 func _draw_to(hand: Hand) -> void:
 	peeked_card = null
-	_add_card(hand, _shoe.pop_back())
+	_add_card(hand, _draw_card())
 
 
 func _add_card(hand: Hand, card: Blackjack.Card) -> void:
@@ -386,17 +651,14 @@ func _add_card(hand: Hand, card: Blackjack.Card) -> void:
 ## После каждой новой карты: сначала стрит, потом перебор и «Трос».
 func _check_hand(hand: Hand) -> void:
 	_track_straight(hand)
-	if not is_bust(hand) or _rope_used or not has_talisman("rope"):
-		return
-	# Трос не оживляет стрит: если без последней карты всё равно перебор, он не тратится.
-	if hand.straight_broken:
-		var rest: Array[Blackjack.Card] = hand.cards.slice(0, -1)
-		if Blackjack.total(rest, has_talisman("rubber")) > Blackjack.LIMIT:
+	while is_bust(hand) and has_talisman("rope") and _rope_uses < uses("rope") and hand.cards.size() > 1:
+		# Трос не оживляет стрит: если без последней карты всё равно перебор, он не тратится.
+		if hand.straight_broken and _total(hand.cards.slice(0, -1)) > limit():
 			return
-	_rope_used = true
-	var dropped: Blackjack.Card = hand.cards.pop_back()
-	_track_straight(hand)
-	card_dropped.emit(dropped)
+		_rope_uses += 1
+		var dropped: Blackjack.Card = hand.cards.pop_back()
+		_track_straight(hand)
+		card_dropped.emit(dropped)
 
 
 func _track_straight(hand: Hand) -> void:
@@ -412,7 +674,7 @@ func _finish_round() -> void:
 	result.chips_before = chips
 	var in_play := false
 	for hand in hands:
-		in_play = in_play or (total_of(hand) <= Blackjack.LIMIT and not hand.is_blackjack())
+		in_play = in_play or (total_of(hand) <= limit() and not hand.is_blackjack())
 	# С Buster дилер добирает всегда: ставка зависит от его карт.
 	if not dealer_had_blackjack and (in_play or side_bets.has("buster")):
 		_dealer_draw(result)
@@ -434,7 +696,7 @@ func _dealer_draw(result: RoundResult) -> void:
 		stop_at = 18
 		result.fired.append("greedy")
 	while Blackjack.total(dealer_cards) < stop_at:
-		dealer_cards.append(_shoe.pop_back())
+		dealer_cards.append(_draw_for_dealer())
 
 
 func _settle(hand: Hand, result: RoundResult) -> void:
@@ -461,7 +723,7 @@ func _settle(hand: Hand, result: RoundResult) -> void:
 
 
 func _judge(out: HandResult, dealer_total: int) -> Outcome:
-	if out.total > Blackjack.LIMIT:
+	if out.total > limit():
 		return Outcome.WIN if out.straight > 0 else Outcome.BUST
 	if dealer_had_blackjack:
 		return Outcome.PUSH if out.blackjack else Outcome.LOSE
@@ -480,10 +742,13 @@ func _pay_win(hand: Hand, out: HandResult, result: RoundResult) -> void:
 	for bonus in out.bonuses:
 		out.multiplier += bonus["delta"]
 		result.fired.append(bonus["id"])
-	out.amount = roundi(hand.bet * out.multiplier * (1.5 if out.blackjack else 1.0))
-	chips += hand.bet + out.amount
 	if result.wins == 0:
 		result.first_win_multiplier = out.multiplier
+	if has_rule("passive"):
+		out.bonuses.append({"id": "passive", "label": "живу пассивом", "delta": -0.5})
+		out.multiplier = maxf(0.0, out.multiplier - 0.5)
+	out.amount = roundi(hand.bet * out.multiplier * (1.5 if out.blackjack else 1.0))
+	chips += hand.bet + out.amount
 	result.wins += 1
 	streak += 1
 	losses = 0
@@ -493,15 +758,25 @@ func _pay_win(hand: Hand, out: HandResult, result: RoundResult) -> void:
 # --- Талисманы, которыми ходят ---
 
 func can_cut() -> bool:
-	return phase == Phase.PLAY and has_talisman("scissors") and not _cut_used
+	return phase == Phase.PLAY and has_talisman("scissors") and _cut_uses < uses("scissors") \
+			and current_hand().cards.any(is_cuttable)
+
+
+func is_cuttable(card: Blackjack.Card) -> bool:
+	return not card.is_joker() and not card.is_cut()
 
 
 func can_swap() -> bool:
-	return phase == Phase.PLAY and has_talisman("swap") and not _swap_used
+	return phase == Phase.PLAY and has_talisman("swap") and _swap_uses < uses("swap") \
+			and current_hand().cards.any(is_swappable)
+
+
+func is_swappable(card: Blackjack.Card) -> bool:
+	return not card.is_joker()
 
 
 func can_sleeve() -> bool:
-	return phase == Phase.PLAY and has_talisman("sleeve") and not _sleeve_used \
+	return phase == Phase.PLAY and has_talisman("sleeve") and _sleeve_uses < uses("sleeve") \
 			and sleeve_card == null and current_hand().cards.size() > 1
 
 
@@ -521,25 +796,25 @@ func can_rescue() -> bool:
 
 ## «Ножницы»: карта считается вполовину, вниз.
 func cut_card(index: int) -> void:
-	if not can_cut():
+	if not can_cut() or not is_cuttable(current_hand().cards[index]):
 		return
 	var card := current_hand().cards[index]
-	card.cut_value = floori(card.value() / 2.0)
-	_cut_used = true
+	card.cut_value = floori(card.player_value(has_rule("blood")) / 2.0)
+	_cut_uses += 1
 	_after_change(current_hand())
 	changed.emit()
 
 
 ## «Подмена»: своя карта меняется на открытую карту дилера.
 func swap_card(index: int) -> void:
-	if not can_swap():
+	if not can_swap() or not is_swappable(current_hand().cards[index]):
 		return
 	var cards := current_hand().cards
 	var mine := cards[index]
 	mine.golden = false
 	cards[index] = dealer_cards[0]
 	dealer_cards[0] = mine
-	_swap_used = true
+	_swap_uses += 1
 	_after_change(current_hand())
 	changed.emit()
 
@@ -549,7 +824,7 @@ func sleeve_away(index: int) -> void:
 	if not can_sleeve():
 		return
 	sleeve_card = current_hand().cards.pop_at(index).copy()
-	_sleeve_used = true
+	_sleeve_uses += 1
 	_sleeve_fresh = true
 	_after_change(current_hand())
 	changed.emit()
@@ -620,7 +895,7 @@ func sell_price(id: String) -> int:
 func has_room(id: String) -> bool:
 	if GameData.is_side_bet(id):
 		return side_bets.size() < side_slots()
-	return talismans.size() < GameData.TALISMAN_SLOTS
+	return talismans.size() < talisman_slots()
 
 
 func can_buy(index: int) -> bool:
@@ -649,6 +924,7 @@ func sell(id: String) -> void:
 	if not can_sell(id):
 		return
 	(side_bets if GameData.is_side_bet(id) else talismans).erase(id)
+	mastered.erase(id)
 	gold += sell_price(id)
 	changed.emit()
 
@@ -690,7 +966,8 @@ func _roll_shop() -> void:
 func _pick_new(table: Dictionary, owned: Array[String], count: int) -> Array[String]:
 	var pool: Array[String] = []
 	for id: String in table:
-		if not owned.has(id):
+		# При «Малой крови» «Резиновое очко» бесполезно.
+		if not owned.has(id) and not (id == "rubber" and has_rule("blood")):
 			pool.append(id)
 	pool.shuffle()
 	return pool.slice(0, count)

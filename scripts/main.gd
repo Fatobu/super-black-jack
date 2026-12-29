@@ -9,19 +9,30 @@ const HAND_WIDTH := 1.36  # от центра первой карты до це�
 const SPLIT_SCALE := 0.8
 const SPLIT_HAND_WIDTH := 0.62
 const SPLIT_HAND_STEP := 1.0
+# Три и четыре руки стоят колонками: карты ложатся внахлёст к игроку, ранг виден сверху.
+const COLUMN_SCALE := 0.58
+const COLUMN_DEPTH := 0.84
+const COLUMN_CARD_STEP := 0.42
+const COLUMN_HAND_STEPS := {3: 0.62, 4: 0.47}
+const TRAY_TOP_STEP := 0.48  # верхний ряд лотка
+const JOKER_COLOR := Color("6d2f8f")
 const FLAT := Vector3(-PI / 2.0, 0.0, 0.0)
 const FACE_COLOR := Color("f7f1e1")
 const BACK_COLOR := Color("6d2f4f")
 const PICK_COLOR := Color("ffd45e")
+const CUT_NAME := "Ножницы"
+const SWAP_NAME := "Подмена"
 const DEALER_DELAY := 0.45
 const BET_SLOT_STEP := 1.1
 
 var showing_result := false  # идёт показ расчёта, кнопки заблокированы
 var shown_chips := 0
 var dealer_shown := 2
-var hole_open := false
+var hole_open := false  # видна вторая карта дилера
+var up_open := true  # видна первая, закрывает её бонус «Вслепую»
 var pinned_slot := -1
 var shown_bet_slots := 0
+var shown_tray_slots := 0
 var drop_note := ""  # что сбросил «Трос» в этой раздаче
 var card_action := Callable()  # что сделать с картой, по которой кликнут
 var card_action_name := ""
@@ -46,8 +57,8 @@ func _ready() -> void:
 	%StandButton.pressed.connect(game.stand)
 	%DoubleButton.pressed.connect(game.double_down)
 	%SplitButton.pressed.connect(game.split)
-	%CutButton.pressed.connect(_toggle_card_action.bind("Ножницы", game.cut_card))
-	%SwapButton.pressed.connect(_toggle_card_action.bind("Подмена", game.swap_card))
+	%CutButton.pressed.connect(_toggle_card_action.bind(CUT_NAME, game.cut_card))
+	%SwapButton.pressed.connect(_toggle_card_action.bind(SWAP_NAME, game.swap_card))
 	%SleeveButton.pressed.connect(_toggle_card_action.bind("В рукав", game.sleeve_away))
 	%PullButton.pressed.connect(game.pull_from_sleeve)
 	%PeekButton.pressed.connect(game.peek)
@@ -70,6 +81,7 @@ func _ready() -> void:
 	game.card_dropped.connect(_on_card_dropped)
 	game.round_finished.connect(_on_round_finished)
 	game.night_call_started.connect(func(_call: Dictionary) -> void: _say("", ""))
+	game.night_call_ended.connect(func() -> void: _say(game.call_note, ""))
 	game.changed.connect(_on_changed)
 	plaques.game = game
 	game.new_run()
@@ -104,6 +116,15 @@ func _refresh_hud() -> void:
 	%QuotaBar.value = shown_chips
 	%HandsLabel.text = "РАЗДАЧ: %d" % game.hands_left
 	%MinBetLabel.text = "МИН. СТАВКА: %s" % GameData.fmt(game.min_bet)
+	# Бонусы звонков, которые действуют сейчас.
+	var active: Array[String] = []
+	for suit in game.cults:
+		active.append("Культ %s" % Blackjack.SUITS[suit])
+	for id in game.rules:
+		active.append(GameData.CALL_BONUSES[id]["name"])
+	if game.debt > 0:
+		active.append("Долг %s в квоте" % GameData.fmt(game.debt))
+	%BonusLabel.text = " · ".join(active)
 
 
 func _refresh_buttons() -> void:
@@ -145,7 +166,7 @@ func _refresh_buttons() -> void:
 ## Выше лимита «Хватит» значит другое: забрать стрит или оставить перебор.
 func _refresh_stand_button(free: bool) -> void:
 	var text := "Хватит"
-	if free and game.can_stand() and game.total_of(game.current_hand()) > Blackjack.LIMIT:
+	if free and game.can_stand() and game.total_of(game.current_hand()) > game.limit():
 		text = "Оставить" if game.is_bust(game.current_hand()) else "Забрать стрит"
 	%StandButton.text = text
 	%StandButton.add_theme_font_size_override("font_size", 14 if text == "Забрать стрит" else 18)
@@ -161,19 +182,28 @@ func _refresh_totals() -> void:
 		var hand := game.hands[i]
 		var info: Label3D = player_hands[i].get_node("Info")
 		var total := game.total_of(hand)
-		if is_split:
+		var bust := game.is_bust(hand)
+		if game.hands.size() > 2:
+			# В узкой колонке помещается только сумма, перебор виден по цвету.
+			info.text = "%d%s" % [total, " · ×2" if hand.doubled else ""]
+		elif is_split:
 			# Две подписи стоят рядом, поэтому короткие; общая ставка видна внизу.
-			info.text = ("ПЕРЕБОР: %d" if game.is_bust(hand) else "СУММА: %d") % total
-			if hand.bet > game.base_bet:
+			info.text = ("ПЕРЕБОР: %d" if bust else "СУММА: %d") % total
+			if hand.doubled:
 				info.text += " · ×2"
 		else:
-			var status := "ПЕРЕБОР" if game.is_bust(hand) else "СТАВКА: %s" % GameData.fmt(hand.bet)
+			var status := "ПЕРЕБОР" if bust else "СТАВКА: %s" % GameData.fmt(hand.bet)
 			info.text = "СУММА: %d · %s" % [total, status]
 		# Золотая подпись — рука, которой сейчас ходят.
 		var playing := is_split and game.phase == GameState.Phase.PLAY and i == game.active_hand
 		info.modulate = Color("ffd45e") if playing else Color("efe6d2")
-	var seen := game.dealer_cards.slice(0, dealer_shown if hole_open else 1)
-	dealer_info.text = "ДИЛЕР: %d" % Blackjack.total(seen)
+		if bust and game.hands.size() > 2:
+			info.modulate = Color("ff8b7a")
+	if up_open:
+		var seen := game.dealer_cards.slice(0, dealer_shown if hole_open else 1)
+		dealer_info.text = "ДИЛЕР: %d" % Blackjack.total(seen)
+	else:
+		dealer_info.text = "ДИЛЕР: ? + %d" % game.dealer_cards[1].value() if hole_open else "ДИЛЕР: ?"
 
 
 func _say(text: String, more: String, color := Color("ffd45e")) -> void:
@@ -199,8 +229,8 @@ func _refresh_play_message() -> void:
 	elif length > 0:
 		title = "СТРИТ %d: +%s к множителю" % [length, GameData.num(Blackjack.straight_bonus(length))]
 		var next := GameData.num(Blackjack.straight_bonus(length + 1))
-		if game.total_of(hand) > Blackjack.LIMIT:
-			lines.append("Больше 21, но стрит побеждает сразу. Следующая по порядку: +%s, не по порядку — перебор" % next)
+		if game.total_of(hand) > game.limit():
+			lines.append("Больше %d, но стрит побеждает сразу. Следующая по порядку: +%s, не по порядку — перебор" % [game.limit(), next])
 		else:
 			lines.append("Следующая карта по порядку: +%s. Не по порядку — стрит сорван" % next)
 	elif hand.straight_broken:
@@ -228,7 +258,10 @@ func _on_card_input(_camera: Node, event: InputEvent, _position: Vector3, _norma
 func _pickable_index(node: Node3D) -> int:
 	if card_action_name == "" or showing_result or game.phase != GameState.Phase.PLAY:
 		return -1
-	return game.current_hand().cards.find(node.get_meta("card"))
+	var card: Blackjack.Card = node.get_meta("card")
+	if (card_action_name == CUT_NAME and not game.is_cuttable(card)) or (card_action_name == SWAP_NAME and not game.is_swappable(card)):
+		return -1
+	return game.current_hand().cards.find(card)
 
 
 func _on_card_hover(node: Node3D, inside: bool) -> void:
@@ -241,6 +274,7 @@ func _on_card_hover(node: Node3D, inside: bool) -> void:
 func _on_round_started() -> void:
 	dealer_shown = 2
 	hole_open = game.hole_visible
+	up_open = not game.has_rule("blind")
 	drop_note = ""
 	_say("", "")
 
@@ -248,13 +282,15 @@ func _on_round_started() -> void:
 func _on_card_dropped(card: Blackjack.Card) -> void:
 	var node := _make_card(card)
 	_turn(node, true)
+	var hand: Node3D = player_hands[game.active_hand]
 	$Table/PlayerZone.add_child(node)
-	node.position = Vector3(player_hands[game.active_hand].position.x, 0.2, 0.0)
+	node.scale = hand.get_node("Cards").scale
+	node.position = Vector3(hand.position.x, 0.2, 0.0)
 	var tween := node.create_tween()
 	tween.tween_interval(0.5)
 	tween.tween_property(node, "position", Vector3(node.position.x, 0.3, 1.6), 0.4)
 	tween.tween_callback(node.queue_free)
-	drop_note = "Трос сбросил %s" % card.title()
+	drop_note = (drop_note + ", %s" if drop_note != "" else "Трос сбросил %s") % card.title()
 
 
 ## Деньги уже посчитаны; здесь только вскрытие дилера и показ итога.
@@ -263,6 +299,7 @@ func _on_round_finished(result: GameState.RoundResult) -> void:
 	shown_chips = result.chips_before
 	await get_tree().create_timer(DEALER_DELAY).timeout
 	hole_open = true
+	up_open = true
 	_refresh()
 	while dealer_shown < game.dealer_cards.size():
 		await get_tree().create_timer(DEALER_DELAY).timeout
@@ -284,7 +321,7 @@ func _show_result(result: GameState.RoundResult) -> void:
 	if result.hands.size() > 1:
 		for i in result.hands.size():
 			var out := result.hands[i]
-			var steps := ", множитель %s" % GameData.num(out.multiplier) if out.multiplier != 1.0 else ""
+			var steps := " (×%s)" % GameData.num(out.multiplier) if out.multiplier != 1.0 else ""
 			lines.append("рука %d: %s%s" % [i + 1, _signed(out.amount), steps])
 	else:
 		var steps := _steps(result.hands[0])
@@ -336,7 +373,8 @@ func _steps(out: GameState.HandResult) -> String:
 	if not out.bonuses.is_empty():
 		var parts: Array[String] = []
 		for bonus in out.bonuses:
-			parts.append("%s +%s" % [bonus["label"], GameData.num(bonus["delta"])])
+			var delta: float = bonus["delta"]
+			parts.append("%s %s%s" % [bonus["label"], "+" if delta >= 0.0 else "−", GameData.num(absf(delta))])
 		steps += " (%s)" % ", ".join(parts)
 	if out.blackjack:
 		steps += " × 1,5 за блэкджек"
@@ -378,11 +416,14 @@ func _refresh_cards() -> void:
 	_place_cards(dealer_zone, game.dealer_cards.slice(0, dealer_shown), spare)
 	var count := game.hands.size()
 	var is_split := count > 1
+	var columns := count > 2
+	var hand_step: float = COLUMN_HAND_STEPS.get(count, SPLIT_HAND_STEP)
+	var hand_scale := COLUMN_SCALE if columns else SPLIT_SCALE if is_split else 1.0
 	for i in player_hands.size():
 		var hand: Node3D = player_hands[i]
 		hand.visible = i < maxi(count, 1)
-		hand.position.x = (i - (count - 1) / 2.0) * SPLIT_HAND_STEP if is_split else 0.0
-		hand.get_node("Cards").scale = Vector3.ONE * (SPLIT_SCALE if is_split else 1.0)
+		hand.position.x = (i - (count - 1) / 2.0) * hand_step if is_split else 0.0
+		hand.get_node("Cards").scale = Vector3.ONE * hand_scale
 		var cards: Array[Blackjack.Card] = []
 		if i < count:
 			cards = game.hands[i].cards
@@ -393,8 +434,12 @@ func _refresh_cards() -> void:
 		node.queue_free()
 	for zone in zones:
 		for i in zone.get_child_count():
-			_turn(zone.get_child(i), zone != dealer_zone or i != 1 or hole_open)
-		_layout(zone, SPLIT_HAND_WIDTH if is_split and zone != dealer_zone else HAND_WIDTH)
+			var hidden := zone == dealer_zone and ((i == 0 and not up_open) or (i == 1 and not hole_open))
+			_turn(zone.get_child(i), not hidden)
+		if zone == dealer_zone:
+			_layout(zone, HAND_WIDTH)
+		else:
+			_layout(zone, SPLIT_HAND_WIDTH if is_split else HAND_WIDTH, columns)
 
 
 func _place_cards(zone: Node3D, cards: Array[Blackjack.Card], spare: Dictionary) -> void:
@@ -421,7 +466,7 @@ func _make_card(card: Blackjack.Card) -> Node3D:
 
 	var face := Label3D.new()
 	face.name = "Face"
-	face.text = Blackjack.RANKS[card.rank] + "\n" + Blackjack.SUITS[card.suit]
+	face.text = "★" if card.is_joker() else Blackjack.RANKS[card.rank] + "\n" + Blackjack.SUITS[card.suit]
 	face.font_size = 96
 	face.pixel_size = 0.0025
 	face.line_spacing = -30.0
@@ -431,13 +476,16 @@ func _make_card(card: Blackjack.Card) -> Node3D:
 	# Индекс сдвинут влево, чтобы его было видно в руке внахлёст.
 	face.position = Vector3(-0.1, CARD_SIZE.y, 0.0)
 	node.add_child(face)
+	if card.is_joker():
+		face.modulate = JOKER_COLOR
+		face.position = Vector3(0.0, CARD_SIZE.y, -0.16)  # выше центра, чтобы читалась в колонке
 
-	# Метка «Ножниц»: сколько теперь стоит карта.
+	# Метка «Ножниц»: сколько теперь стоит карта. У джокера — его название.
 	var cut: Label3D = face.duplicate()
 	cut.name = "Cut"
 	cut.font_size = 44
-	cut.modulate = Color("6d2f8f")
-	cut.position = Vector3(-0.1, CARD_SIZE.y, 0.27)
+	cut.modulate = JOKER_COLOR
+	cut.position = Vector3(face.position.x, CARD_SIZE.y, 0.27)
 	node.add_child(cut)
 
 	var area := Area3D.new()
@@ -458,8 +506,8 @@ func _make_card(card: Blackjack.Card) -> Node3D:
 func _turn(node: Node3D, face_up: bool) -> void:
 	var card: Blackjack.Card = node.get_meta("card")
 	node.get_node("Face").visible = face_up
-	node.get_node("Cut").visible = face_up and card.is_cut()
-	node.get_node("Cut").text = "½ = %d" % card.cut_value
+	node.get_node("Cut").visible = face_up and (card.is_cut() or card.is_joker())
+	node.get_node("Cut").text = card.title() if card.is_joker() else "½ = %d" % card.cut_value
 	_paint_body(node, FACE_COLOR if face_up else BACK_COLOR)
 
 
@@ -481,17 +529,19 @@ func _box(node_name: String, size: Vector3, color: Color) -> MeshInstance3D:
 	return node
 
 
-## Держит карты по центру зоны; длинная рука ложится внахлёст.
-func _layout(zone: Node3D, width: float) -> void:
+## Держит карты по центру зоны; длинная рука ложится внахлёст, column — колонкой к игроку.
+func _layout(zone: Node3D, width: float, column := false) -> void:
 	var count := zone.get_child_count()
-	var layout := [width, zone.get_children()]
+	var layout := [width, column, zone.get_children()]
 	if zone.get_meta("layout", []) == layout:
 		return
 	zone.set_meta("layout", layout)
-	var step := minf(CARD_STEP, width / maxf(count - 1, 1))
+	var room := COLUMN_DEPTH if column else width
+	var step := minf(COLUMN_CARD_STEP if column else CARD_STEP, room / maxf(count - 1, 1))
 	for i in count:
 		var card: Node3D = zone.get_child(i)
-		var target := Vector3((i - (count - 1) / 2.0) * step, 0.012 + i * 0.014, 0.0)
+		var offset := (i - (count - 1) / 2.0) * step
+		var target := Vector3(0.0 if column else offset, 0.012 + i * 0.014, offset if column else 0.0)
 		var tween := card.create_tween()
 		tween.tween_property(card, "position", target, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 		tween.parallel().tween_property(card, "scale", Vector3.ONE, 0.25)
@@ -505,7 +555,32 @@ func _refresh_tray() -> void:
 		slots[i].get_node("Card").visible = filled
 		slots[i].get_node("Name").visible = not filled
 		if filled:
-			slots[i].get_node("Card/Title").text = GameData.TALISMANS[game.talismans[i]]["name"]
+			slots[i].get_node("Card/Title").text = _talisman_name(game.talismans[i])
+	if shown_tray_slots != game.talisman_slots():
+		_layout_tray(game.talisman_slots())
+
+
+func _talisman_name(id: String) -> String:
+	return GameData.item(id)["name"] + (" ×2" if game.mastered.has(id) else "")
+
+
+## Шестой слот появляется со «Сделкой с дьяволом»: два верхних сдвигаются, и в ряду ровно стоят три.
+func _layout_tray(count: int) -> void:
+	var top: Array[Node] = [slots[0], slots[1]]
+	if count > GameData.TALISMAN_SLOTS:
+		top.append(slots[5])
+	for i in top.size():
+		var x := (i - (top.size() - 1) / 2.0) * TRAY_TOP_STEP
+		if shown_tray_slots > 0 and top[i].visible:
+			_slide(top[i], x)
+		else:
+			top[i].position.x = x
+	slots[5].visible = count > GameData.TALISMAN_SLOTS
+	shown_tray_slots = count
+
+
+func _slide(slot: Node3D, x: float) -> void:
+	slot.create_tween().tween_property(slot, "position:x", x, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
 func _refresh_side_bets() -> void:
@@ -527,7 +602,7 @@ func _layout_bet_slots(count: int) -> void:
 		var slot: Node3D = bet_slots[i]
 		var x := (i - (count - 1) / 2.0) * BET_SLOT_STEP
 		if animate and slot.visible and i < count:
-			slot.create_tween().tween_property(slot, "position:x", x, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+			_slide(slot, x)
 		else:
 			slot.position.x = x
 		slot.visible = i < count
@@ -537,7 +612,13 @@ func _layout_bet_slots(count: int) -> void:
 ## Что рассказать о слоте. Пустой ответ — подсказки нет.
 func _hint(index: int) -> Dictionary:
 	if index < slots.size():
-		return GameData.item(game.talismans[index]) if index < game.talismans.size() else {}
+		if index >= game.talismans.size():
+			return {}
+		var id := game.talismans[index]
+		var text: String = GameData.item(id)["text"]
+		if game.mastered.has(id):
+			text += " «Мастер»: действует вдвое сильнее."
+		return {"name": _talisman_name(id), "text": text}
 	index -= slots.size()
 	if index < game.side_bets.size():
 		return GameData.item(game.side_bets[index])

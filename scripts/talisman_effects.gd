@@ -12,7 +12,11 @@ static func win_bonuses(game: GameState, hand: GameState.Hand) -> Array[Dictiona
 	var aces := 0
 	var reds := 0
 	var golden := false
+	var real := 0  # карты без джокеров
 	for card in cards:
+		if card.is_joker():
+			continue
+		real += 1
 		suit_counts[card.suit] += 1
 		aces += int(card.rank == 1)
 		reds += int(card.is_red())
@@ -28,11 +32,11 @@ static func win_bonuses(game: GameState, hand: GameState.Hand) -> Array[Dictiona
 		_add(out, "lead", "тузы", aces)
 	if game.has_talisman("snow") and game.snow > 0:
 		_add(out, "snow", "снежный ком", 0.1 * game.snow)
-	if game.has_talisman("brand"):
+	if game.has_talisman("brand") and cards.size() > 1 and real > 0:
 		var lead: int = suit_counts.max()
-		if lead >= cards.size() * 0.6:
+		if lead >= real * 0.6:
 			var tail := clampi(lead - 2, 0, 3)
-			var pure := 0.5 if lead == cards.size() else 0.0
+			var pure := 0.5 if lead == real else 0.0
 			_add(out, "brand", "клеймо", 0.5 + 0.25 * tail + pure)
 	if game.has_talisman("frame") and golden:
 		_add(out, "frame", "золото", 0.5)
@@ -40,10 +44,19 @@ static func win_bonuses(game: GameState, hand: GameState.Hand) -> Array[Dictiona
 		_add(out, "twins", "близнецы", 1.0)
 	if game.has_talisman("rainbow") and not suit_counts.has(0):
 		_add(out, "rainbow", "радуга", 2.0)
-	if game.has_talisman("mono") and (reds == 0 or reds == cards.size()):
+	if game.has_talisman("mono") and real > 1 and real == cards.size() and (reds == 0 or reds == real):
 		_add(out, "mono", "один цвет", 1.0)
 	if game.has_talisman("allin") and game.hands_left == 0:
 		_add(out, "allin", "ва-банк", 2.0)
+	for suit in game.cults:
+		if suit_counts[suit] > 0:
+			_add(out, "cult", "культ %s" % Blackjack.SUITS[suit], 0.5)
+	if game.has_rule("short"):
+		_add(out, "short", "короткая ночь", 1.0)
+	if game.has_rule("blind"):
+		_add(out, "blind", "вслепую", 0.75)
+	for bonus in out:
+		bonus["delta"] *= game.uses(bonus["id"])
 	return out
 
 
@@ -64,12 +77,15 @@ static func after_win(game: GameState, hand: GameState.Hand, out: GameState.Hand
 	if game.has_talisman("seven") and sevens > 0:
 		_gold(game, result, "seven", sevens)
 	if game.has_talisman("xerox"):
-		var copied: Blackjack.Card = cards.pick_random()
-		game.deck.append(copied.copy())
-		result.fired.append("xerox")
-		result.notes.append("Ксерокс: в колоду %s" % copied.title())
+		var real := cards.filter(func(card: Blackjack.Card) -> bool: return not card.is_joker())
+		if not real.is_empty():
+			var copied: Blackjack.Card = real.pick_random()
+			game.deck.append(copied.copy())
+			result.fired.append("xerox")
+			result.notes.append("Ксерокс: в колоду %s" % copied.title())
 	if game.has_talisman("brush"):
-		_paint(game, result)
+		for i in game.uses("brush"):
+			_paint(game, result)
 
 
 ## Последствия проигрыша. Ставка к этому моменту уже списана.
@@ -89,7 +105,7 @@ static func after_loss(game: GameState, hand: GameState.Hand, out: GameState.Han
 
 
 static func night_gold(game: GameState) -> int:
-	return mini(5, floori(game.gold / 5.0)) if game.has_talisman("interest") else 0
+	return mini(5, floori(game.gold / 5.0)) * game.uses("interest") if game.has_talisman("interest") else 0
 
 
 static func _add(out: Array[Dictionary], id: String, label: String, delta: float) -> void:
@@ -97,6 +113,7 @@ static func _add(out: Array[Dictionary], id: String, label: String, delta: float
 
 
 static func _gold(game: GameState, result: GameState.RoundResult, id: String, amount: int) -> void:
+	amount *= game.uses(id)
 	game.gold += amount
 	result.fired.append(id)
 	result.notes.append("%s: +%d зол." % [GameData.TALISMANS[id]["name"], amount])
@@ -106,6 +123,8 @@ static func _gold(game: GameState, result: GameState.RoundResult, id: String, am
 static func _has_ladder(cards: Array[Blackjack.Card]) -> bool:
 	var ranks := {}
 	for card in cards:
+		if card.is_joker():
+			continue
 		ranks[card.rank] = true
 		if card.rank == 1:
 			ranks[14] = true
@@ -118,7 +137,8 @@ static func _has_ladder(cards: Array[Blackjack.Card]) -> bool:
 static func _paint(game: GameState, result: GameState.RoundResult) -> void:
 	var counts: Array[int] = [0, 0, 0, 0]
 	for card in game.deck:
-		counts[card.suit] += 1
+		if not card.is_joker():
+			counts[card.suit] += 1
 	var top: int = counts.max()
 	var leaders: Array[int] = []
 	for suit in 4:
@@ -127,7 +147,7 @@ static func _paint(game: GameState, result: GameState.RoundResult) -> void:
 	var target: int = leaders.pick_random()
 	var pool: Array[Blackjack.Card] = []
 	for card in game.deck:
-		if card.suit != target:
+		if card.suit != target and not card.is_joker():
 			pool.append(card)
 	# Карта, спрятанная в рукаве, не перекрашивается.
 	if game.sleeve_card:
