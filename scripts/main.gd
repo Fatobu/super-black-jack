@@ -29,6 +29,7 @@ var showing_result := false  # идёт показ расчёта, кнопки 
 var shown_chips := 0
 var dealer_shown := 2
 var hole_open := false  # видна вторая карта дилера
+var dealer_extra: Blackjack.Card  # карта, которую дилер возьмёт и сбросит
 var up_open := true  # видна первая, закрывает её бонус «Вслепую»
 var pinned_slot := -1
 var shown_bet_slots := 0
@@ -125,6 +126,13 @@ func _refresh_hud() -> void:
 	if game.debt > 0:
 		active.append("Долг %s в квоте" % GameData.fmt(game.debt))
 	%BonusLabel.text = " · ".join(active)
+	%BossPanel.visible = game.boss != ""
+	if game.boss != "":
+		var data: Dictionary = GameData.BOSSES[game.boss]
+		%BossName.text = "БОСС: %s" % data["name"]
+		%BossText.text = data["text"]
+		if game.jammed != "":
+			%BossText.text += " Сегодня это «%s»." % GameData.item(game.jammed)["name"]
 
 
 func _refresh_buttons() -> void:
@@ -139,7 +147,9 @@ func _refresh_buttons() -> void:
 		%SplitButton.text = "Сплит (−%s)" % GameData.fmt(game.current_hand().bet)
 	%CutButton.visible = free and game.can_cut()
 	%SwapButton.visible = free and game.can_swap()
+	%SwapButton.text = SWAP_NAME + _fee_text()
 	%SleeveButton.visible = free and game.can_sleeve()
+	%SleeveButton.text = "В рукав" + _fee_text()
 	%PullButton.visible = free and game.can_pull()
 	if %PullButton.visible:
 		%PullButton.text = "Из рукава: %s" % game.sleeve_card.title()
@@ -161,6 +171,10 @@ func _refresh_buttons() -> void:
 	%ShopButton.text = "Лавка · %d зол." % game.gold
 	var lost := free and game.night_done and game.chips < game.quota
 	%FinishButton.text = "Итоги забега" if lost else "Закрыть ночь"
+
+
+func _fee_text() -> String:
+	return " (−%s)" % GameData.fmt(game.trick_fee()) if game.trick_fee() > 0 else ""
 
 
 ## Выше лимита «Хватит» значит другое: забрать стрит или оставить перебор.
@@ -200,10 +214,18 @@ func _refresh_totals() -> void:
 		if bust and game.hands.size() > 2:
 			info.modulate = Color("ff8b7a")
 	if up_open:
-		var seen := game.dealer_cards.slice(0, dealer_shown if hole_open else 1)
+		var seen := _dealer_cards() if hole_open else game.dealer_cards.slice(0, 1)
 		dealer_info.text = "ДИЛЕР: %d" % Blackjack.total(seen)
 	else:
 		dealer_info.text = "ДИЛЕР: ? + %d" % game.dealer_cards[1].value() if hole_open else "ДИЛЕР: ?"
+
+
+## Карты дилера, до которых уже дошёл показ.
+func _dealer_cards() -> Array[Blackjack.Card]:
+	var cards := game.dealer_cards.slice(0, dealer_shown)
+	if dealer_extra:
+		cards.append(dealer_extra)
+	return cards
 
 
 func _say(text: String, more: String, color := Color("ffd45e")) -> void:
@@ -301,13 +323,31 @@ func _on_round_finished(result: GameState.RoundResult) -> void:
 	hole_open = true
 	up_open = true
 	_refresh()
-	while dealer_shown < game.dealer_cards.size():
-		await get_tree().create_timer(DEALER_DELAY).timeout
-		dealer_shown += 1
-		_refresh()
+	if result.dealer_dropped:
+		await _show_dealer_cards(result.dealer_dropped_at)
+		await _show_dealer_drop(result.dealer_dropped)
+	await _show_dealer_cards(game.dealer_cards.size())
 	await get_tree().create_timer(DEALER_DELAY).timeout
 	showing_result = false
 	_show_result(result)
+	_refresh()
+
+
+func _show_dealer_cards(count: int) -> void:
+	while dealer_shown < count:
+		await get_tree().create_timer(DEALER_DELAY).timeout
+		dealer_shown += 1
+		_refresh()
+
+
+## «Крупье с тросом»: карта ложится, дилер перебирает и убирает её.
+func _show_dealer_drop(card: Blackjack.Card) -> void:
+	await get_tree().create_timer(DEALER_DELAY).timeout
+	dealer_extra = card
+	_refresh()
+	await get_tree().create_timer(DEALER_DELAY * 2.0).timeout
+	_say("Дилер сбросил %s" % card.title(), "", Color("ff8b7a"))
+	dealer_extra = null
 	_refresh()
 
 
@@ -376,7 +416,7 @@ func _steps(out: GameState.HandResult) -> String:
 			var delta: float = bonus["delta"]
 			parts.append("%s %s%s" % [bonus["label"], "+" if delta >= 0.0 else "−", GameData.num(absf(delta))])
 		steps += " (%s)" % ", ".join(parts)
-	if out.blackjack:
+	if out.blackjack_rate > 1.0:
 		steps += " × 1,5 за блэкджек"
 	return steps
 
@@ -413,7 +453,7 @@ func _refresh_cards() -> void:
 		for node in zone.get_children():
 			spare[node.get_meta("card")] = node
 
-	_place_cards(dealer_zone, game.dealer_cards.slice(0, dealer_shown), spare)
+	_place_cards(dealer_zone, _dealer_cards(), spare)
 	var count := game.hands.size()
 	var is_split := count > 1
 	var columns := count > 2
@@ -555,7 +595,10 @@ func _refresh_tray() -> void:
 		slots[i].get_node("Card").visible = filled
 		slots[i].get_node("Name").visible = not filled
 		if filled:
-			slots[i].get_node("Card/Title").text = _talisman_name(game.talismans[i])
+			var title: Label3D = slots[i].get_node("Card/Title")
+			var off := game.jammed == game.talismans[i]
+			title.text = _talisman_name(game.talismans[i]) + ("\nне работает" if off else "")
+			title.modulate = Color("b5251c") if off else Color("1c1822")
 	if shown_tray_slots != game.talisman_slots():
 		_layout_tray(game.talisman_slots())
 
@@ -618,6 +661,8 @@ func _hint(index: int) -> Dictionary:
 		var text: String = GameData.item(id)["text"]
 		if game.mastered.has(id):
 			text += " «Мастер»: действует вдвое сильнее."
+		if game.jammed == id:
+			text += " Сегодня не работает: его выключил Фокусник."
 		return {"name": _talisman_name(id), "text": text}
 	index -= slots.size()
 	if index < game.side_bets.size():

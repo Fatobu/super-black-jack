@@ -25,7 +25,7 @@ static func win_bonuses(game: GameState, hand: GameState.Hand) -> Array[Dictiona
 	if game.has_talisman("hot") and game.streak > 0:
 		_add(out, "hot", "серия", 0.2 * game.streak)
 	if game.has_talisman("crowd") and cards.size() > 3:
-		_add(out, "crowd", "толпа", 0.5 * (cards.size() - 3))
+		_add(out, "crowd", "толпа", (0.25 if game.boss == "fuse" else 0.5) * (cards.size() - 3))
 	if game.has_talisman("ladder") and _has_ladder(cards):
 		_add(out, "ladder", "лестница", 1.5)
 	if game.has_talisman("lead") and aces > 0:
@@ -36,12 +36,14 @@ static func win_bonuses(game: GameState, hand: GameState.Hand) -> Array[Dictiona
 		var lead: int = suit_counts.max()
 		if lead >= real * 0.6:
 			var tail := clampi(lead - 2, 0, 3)
-			var pure := 0.5 if lead == real else 0.0
+			var pure := 0.5 if lead == real and game.boss != "motley" else 0.0
 			_add(out, "brand", "клеймо", 0.5 + 0.25 * tail + pure)
+			if tail > 0 and game.boss == "wash":
+				_add(out, "wash", "смывка", -0.5 * tail)
 	if game.has_talisman("frame") and golden:
 		_add(out, "frame", "золото", 0.5)
 	if game.has_talisman("twins") and hand.pair:
-		_add(out, "twins", "близнецы", 1.0)
+		_add(out, "twins", "близнецы", 0.5 if game.boss == "dupes" else 1.0)
 	if game.has_talisman("rainbow") and not suit_counts.has(0):
 		_add(out, "rainbow", "радуга", 2.0)
 	if game.has_talisman("mono") and real > 1 and real == cards.size() and (reds == 0 or reds == real):
@@ -85,7 +87,7 @@ static func after_win(game: GameState, hand: GameState.Hand, out: GameState.Hand
 			result.notes.append("Ксерокс: в колоду %s" % copied.title())
 	if game.has_talisman("brush"):
 		for i in game.uses("brush"):
-			_paint(game, result)
+			_paint(game, hand, result)
 
 
 ## Последствия проигрыша. Ставка к этому моменту уже списана.
@@ -134,12 +136,15 @@ static func _has_ladder(cards: Array[Blackjack.Card]) -> bool:
 	return false
 
 
-static func _paint(game: GameState, result: GameState.RoundResult) -> void:
+## «Кисть»: карта колоды получает масть, которой больше всего в выигравшей руке.
+static func _paint(game: GameState, hand: GameState.Hand, result: GameState.RoundResult) -> void:
 	var counts: Array[int] = [0, 0, 0, 0]
-	for card in game.deck:
+	for card in hand.cards:
 		if not card.is_joker():
 			counts[card.suit] += 1
 	var top: int = counts.max()
+	if top == 0:
+		return
 	var leaders: Array[int] = []
 	for suit in 4:
 		if counts[suit] == top:

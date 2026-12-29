@@ -247,6 +247,18 @@ size = Vector3(0.42, 0.02, 0.36)
 albedo_color = Color(0.9098, 0.851, 0.6902, 1)
 roughness = 0.9
 
+[sub_resource type="StyleBoxFlat" id="ui_boss"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+bg_color = Color(0.2275, 0.09412, 0.1255, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.7882, 0.2824, 0.2275, 1)
+
 [sub_resource type="BoxMesh" id="bet_edge"]
 size = Vector3(1.04, 0.004, 0.46)
 
@@ -1005,6 +1017,39 @@ offset_bottom = 100.0
 mouse_filter = 2
 theme_override_font_sizes/font_size = 15
 theme_override_colors/font_color = Color(0.6627, 0.6078, 0.7412, 1)
+autowrap_mode = 2
+
+[node name="BossPanel" type="PanelContainer" parent="UI/Root"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = 70.0
+offset_top = 76.0
+offset_right = 380.0
+offset_bottom = 76.0
+grow_horizontal = 1
+custom_minimum_size = Vector2(310, 0)
+mouse_filter = 2
+theme_override_styles/panel = SubResource("ui_boss")
+
+[node name="Box" type="VBoxContainer" parent="UI/Root/BossPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="BossName" type="Label" parent="UI/Root/BossPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(1, 0.5451, 0.4784, 1)
+
+[node name="BossText" type="Label" parent="UI/Root/BossPanel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
 autowrap_mode = 2
 
 [node name="Situational" type="VBoxContainer" parent="UI/Root"]

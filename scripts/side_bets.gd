@@ -8,6 +8,7 @@ extends RefCounted
 static func pay(game: GameState, result: GameState.RoundResult) -> void:
 	var won := result.wins > 0
 	var share := float(result.wins) / result.hands.size()
+	var cut := _boss_cut(game)
 	for id in game.side_bets:
 		# Без победы платит только «Страховка».
 		if not won and id != "insur":
@@ -22,13 +23,28 @@ static func pay(game: GameState, result: GameState.RoundResult) -> void:
 			result.fired.append("echo")
 		# Прибавки первой выигравшей руки усиливают и доп. ставку; после сплита платит доля побед.
 		var hand_multiplier := result.first_win_multiplier if won else 1.0
-		var payout := game.base_bet * (rate + hand_multiplier - 1.0) * (1.0 if id == "insur" else share)
+		var payout := game.base_bet * (rate + hand_multiplier - 1.0) * (1.0 if id == "insur" else share) * cut
 		if game.has_rule("passive"):
 			payout *= 1.5
 		var amount := roundi(payout)
 		game.chips += amount
 		result.fired.append(id)
 		result.side_payouts.append({"id": id, "amount": amount, "echo": echoed})
+	if cut < 1.0 and not result.side_payouts.is_empty():
+		result.notes.append("%s: доп. ставки ×0,5" % GameData.BOSSES[game.boss]["name"])
+
+
+## Боссы, которые урезают доп. ставки вдвое.
+static func _boss_cut(game: GameState) -> float:
+	var cut := false
+	match game.boss:
+		"half":
+			cut = true
+		"cold":
+			cut = game.hands.size() > 1
+		"air":
+			cut = game.hands.any(func(hand: GameState.Hand) -> bool: return hand.cards.size() >= 4)
+	return 0.5 if cut else 1.0
 
 
 ## Сколько начальных ставок платит бонус; 0 — не сработал.
@@ -95,7 +111,7 @@ static func _charlie(game: GameState, result: GameState.RoundResult) -> float:
 	for i in game.hands.size():
 		var out := result.hands[i]
 		if out.outcome == GameState.Outcome.WIN and game.hands[i].cards.size() >= 5 and out.total <= game.limit():
-			return 8.0
+			return 4.0 if game.boss == "fuse" else 8.0
 	return 0.0
 
 

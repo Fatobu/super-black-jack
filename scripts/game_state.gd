@@ -49,6 +49,7 @@ class HandResult extends RefCounted:
 	var total := 0
 	var amount := 0  # выигрыш или потеря
 	var multiplier := 1.0
+	var blackjack_rate := 1.0
 	var bonuses: Array[Dictionary] = []
 
 
@@ -57,6 +58,8 @@ class RoundResult extends RefCounted:
 	var wins := 0
 	var first_win_multiplier := 1.0  # усиливает доп. ставки, без штрафа «Живу пассивом»
 	var dealer_total := 0
+	var dealer_dropped: Blackjack.Card  # что сбросил «Крупье с тросом»
+	var dealer_dropped_at := 0  # сколько карт было у дилера без неё
 	var chips_before := 0  # фишки до расчёта, ставки уже списаны
 	var fired: Array[String] = []  # сработавшие талисманы
 	var notes: Array[String] = []
@@ -96,6 +99,9 @@ var peeked_card: Blackjack.Card  # что показало «Зеркальце�
 var sleeve_card: Blackjack.Card  # лежит в «Рукаве»
 var hands_per_night := GameData.HANDS_PER_NIGHT
 var cults: Array[int] = []  # масти, дающие прибавку к множителю
+var boss := ""  # босс этой ночи, "" — обычная ночь
+var jammed := ""  # талисман, который выключил «Фокусник»
+var boss_order: Array[String] = []
 var rules: Array[String] = []  # взятые бонусы, меняющие правила (GameData.RULES)
 var mastered: Array[String] = []  # талисманы, усиленные «Мастером»
 var debt := 0  # долг ростовщику: входит в квоту, списывается после ночи
@@ -120,8 +126,9 @@ var _rerolls := 0
 var _bonus_chips := 0  # фишки звонка не поднимают следующую квоту
 
 
+## Талисман есть и работает: «Фокусник» может выключить один на ночь.
 func has_talisman(id: String) -> bool:
-	return talismans.has(id)
+	return talismans.has(id) and jammed != id
 
 
 func has_rule(id: String) -> bool:
@@ -147,7 +154,7 @@ func night_hands() -> int:
 
 
 func side_slots() -> int:
-	return GameData.MAX_SIDE_SLOTS if has_talisman("pocket") else GameData.SIDE_SLOTS
+	return GameData.MAX_SIDE_SLOTS if talismans.has("pocket") else GameData.SIDE_SLOTS
 
 
 # --- Забег и ночь ---
@@ -167,6 +174,8 @@ func new_run() -> void:
 	cults.clear()
 	rules.clear()
 	mastered.clear()
+	boss_order.assign(GameData.BOSSES.keys())
+	boss_order.shuffle()
 	call_pick = ""
 	debt = 0
 	call_options.clear()
@@ -186,6 +195,7 @@ func _start_night() -> void:
 	min_bet = terms.y
 	hands_left = night_hands()
 	night_done = false
+	_choose_boss()
 	_rope_uses = 0
 	_swap_uses = 0
 	_sleeve_uses = 0
@@ -196,6 +206,17 @@ func _start_night() -> void:
 	dealer_cards.clear()
 	_clamp_bet()
 	_roll_shop()
+
+
+func _choose_boss() -> void:
+	boss = ""
+	jammed = ""
+	var index := GameData.BOSS_NIGHTS.find(night)
+	if index < 0:
+		return
+	boss = boss_order[index]
+	if boss == "jam" and not talismans.is_empty():
+		jammed = talismans.pick_random()
 
 
 ## x — квота, y — минимальная ставка.
@@ -334,7 +355,7 @@ func _call_pool() -> Array[String]:
 			"master":
 				fits = not _masterable().is_empty()
 			"blood":
-				fits = not has_talisman("rubber")
+				fits = not talismans.has("rubber")
 			"gift":
 				fits = has_room("rope")
 			"cult":
@@ -416,7 +437,9 @@ func _leave_call() -> void:
 
 
 func can_finish_night() -> bool:
-	return phase == Phase.BET and not shop_is_open and (chips >= quota or night_done)
+	if phase != Phase.BET or shop_is_open:
+		return false
+	return night_done or (chips >= quota and boss != "tempo")
 
 
 ## Закрывает ночь: с квотой — награда и звонок, без неё — конец забега.
@@ -695,8 +718,16 @@ func _dealer_draw(result: RoundResult) -> void:
 	if has_talisman("greedy"):
 		stop_at = 18
 		result.fired.append("greedy")
-	while Blackjack.total(dealer_cards) < stop_at:
-		dealer_cards.append(_draw_for_dealer())
+	while true:
+		var total := Blackjack.total(dealer_cards)
+		if total < stop_at:
+			dealer_cards.append(_draw_for_dealer())
+		elif boss == "dtrope" and not result.dealer_dropped and total in [22, 23]:
+			result.dealer_dropped = dealer_cards.pop_back()
+			result.dealer_dropped_at = dealer_cards.size()
+			result.notes.append("Дилер сбросил %s" % result.dealer_dropped.title())
+		else:
+			return
 
 
 func _settle(hand: Hand, result: RoundResult) -> void:
@@ -705,9 +736,13 @@ func _settle(hand: Hand, result: RoundResult) -> void:
 	out.straight = hand.straight()
 	out.total = total_of(hand)
 	out.outcome = _judge(out, result.dealer_total)
-	if out.outcome == Outcome.PUSH and has_talisman("tie"):
-		out.outcome = Outcome.WIN
-		result.fired.append("tie")
+	if out.outcome == Outcome.PUSH:
+		if boss == "ties":
+			out.outcome = Outcome.LOSE
+			result.notes.append("Ничью забрал дилер")
+		elif has_talisman("tie"):
+			out.outcome = Outcome.WIN
+			result.fired.append("tie")
 	result.hands.append(out)
 
 	match out.outcome:
@@ -737,7 +772,9 @@ func _judge(out: HandResult, dealer_total: int) -> Outcome:
 ## Прибыль = ставка × (1 + прибавки) × 1,5 за блэкджек.
 func _pay_win(hand: Hand, out: HandResult, result: RoundResult) -> void:
 	if out.straight > 0:
-		out.bonuses.append({"id": "straight", "label": "стрит %d" % out.straight, "delta": Blackjack.straight_bonus(out.straight)})
+		out.bonuses.append({"id": "straight", "label": "стрит %d" % out.straight, "delta": straight_bonus(out)})
+	if boss == "rhythm" and hand.straight_broken:
+		out.bonuses.append({"id": "rhythm", "label": "рваный ритм", "delta": -0.5})
 	out.bonuses.append_array(TalismanEffects.win_bonuses(self, hand))
 	for bonus in out.bonuses:
 		out.multiplier += bonus["delta"]
@@ -747,7 +784,13 @@ func _pay_win(hand: Hand, out: HandResult, result: RoundResult) -> void:
 	if has_rule("passive"):
 		out.bonuses.append({"id": "passive", "label": "живу пассивом", "delta": -0.5})
 		out.multiplier = maxf(0.0, out.multiplier - 0.5)
-	out.amount = roundi(hand.bet * out.multiplier * (1.5 if out.blackjack else 1.0))
+	if out.blackjack and boss != "bj":
+		out.blackjack_rate = 1.5
+	out.amount = roundi(hand.bet * out.multiplier * out.blackjack_rate)
+	var lead := out.total - result.dealer_total
+	if boss == "margin" and out.total <= limit() and result.dealer_total <= Blackjack.LIMIT and lead in [1, 2]:
+		out.amount = roundi(out.amount * 0.75)
+		result.notes.append("Двойной счёт: выигрыш −25%")
 	chips += hand.bet + out.amount
 	result.wins += 1
 	streak += 1
@@ -755,7 +798,19 @@ func _pay_win(hand: Hand, out: HandResult, result: RoundResult) -> void:
 	TalismanEffects.after_win(self, hand, out, result)
 
 
+## «Рваный ритм» вдвое урезает стрит выше лимита.
+func straight_bonus(out: HandResult) -> float:
+	var bonus := Blackjack.straight_bonus(out.straight)
+	return bonus * 0.5 if boss == "rhythm" and out.total > limit() else bonus
+
+
 # --- Талисманы, которыми ходят ---
+
+## «Ревизор колоды» берёт плату за «Подмену» и «Рукав».
+func trick_fee() -> int:
+	return roundi(base_bet / 2.0) if boss == "audit" else 0
+
+
 
 func can_cut() -> bool:
 	return phase == Phase.PLAY and has_talisman("scissors") and _cut_uses < uses("scissors") \
@@ -768,7 +823,7 @@ func is_cuttable(card: Blackjack.Card) -> bool:
 
 func can_swap() -> bool:
 	return phase == Phase.PLAY and has_talisman("swap") and _swap_uses < uses("swap") \
-			and current_hand().cards.any(is_swappable)
+			and chips >= trick_fee() and current_hand().cards.any(is_swappable)
 
 
 func is_swappable(card: Blackjack.Card) -> bool:
@@ -777,7 +832,7 @@ func is_swappable(card: Blackjack.Card) -> bool:
 
 func can_sleeve() -> bool:
 	return phase == Phase.PLAY and has_talisman("sleeve") and _sleeve_uses < uses("sleeve") \
-			and sleeve_card == null and current_hand().cards.size() > 1
+			and chips >= trick_fee() and sleeve_card == null and current_hand().cards.size() > 1
 
 
 func can_pull() -> bool:
@@ -815,6 +870,7 @@ func swap_card(index: int) -> void:
 	cards[index] = dealer_cards[0]
 	dealer_cards[0] = mine
 	_swap_uses += 1
+	chips -= trick_fee()
 	_after_change(current_hand())
 	changed.emit()
 
@@ -825,6 +881,7 @@ func sleeve_away(index: int) -> void:
 		return
 	sleeve_card = current_hand().cards.pop_at(index).copy()
 	_sleeve_uses += 1
+	chips -= trick_fee()
 	_sleeve_fresh = true
 	_after_change(current_hand())
 	changed.emit()

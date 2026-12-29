@@ -64,7 +64,8 @@ func _show_call() -> void:
 	if game.call_options.is_empty():
 		_button("Сесть за стол", game.end_night_call)
 		return
-	body.text += "\nВыбери одно:"
+	var boss_ahead := game.call_night() in GameData.BOSS_NIGHTS
+	body.text += "\n%sВыбери одно:" % ("За столом будет босс. " if boss_ahead else "")
 	for id in game.call_options:
 		var take := _card("бонус", game.call_title(id), GameData.CALL_BONUSES[id]["text"], "Взять", game.take_call.bind(id))
 		if not first_choice:
