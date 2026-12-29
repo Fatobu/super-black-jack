@@ -5,9 +5,9 @@ extends RefCounted
 
 
 ## Прибавки к множителю выигравшей руки: массив {id, label, delta}.
-static func win_bonuses(game: GameState) -> Array[Dictionary]:
+static func win_bonuses(game: GameState, hand: GameState.Hand) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var cards := game.player_cards
+	var cards := hand.cards
 	var suit_counts: Array[int] = [0, 0, 0, 0]
 	var aces := 0
 	var reds := 0
@@ -36,7 +36,7 @@ static func win_bonuses(game: GameState) -> Array[Dictionary]:
 			_add(out, "brand", "клеймо", 0.5 + 0.25 * tail + pure)
 	if game.has_talisman("frame") and golden:
 		_add(out, "frame", "золото", 0.5)
-	if game.has_talisman("twins") and game.started_with_pair:
+	if game.has_talisman("twins") and hand.pair:
 		_add(out, "twins", "близнецы", 1.0)
 	if game.has_talisman("rainbow") and not suit_counts.has(0):
 		_add(out, "rainbow", "радуга", 2.0)
@@ -48,15 +48,15 @@ static func win_bonuses(game: GameState) -> Array[Dictionary]:
 
 
 ## Награды после победы: золото и изменения колоды.
-static func after_win(game: GameState, result: GameState.RoundResult) -> void:
-	var cards := game.player_cards
-	if result.blackjack:
+static func after_win(game: GameState, hand: GameState.Hand, out: GameState.HandResult, result: GameState.RoundResult) -> void:
+	var cards := hand.cards
+	if out.blackjack:
 		if game.has_talisman("bank"):
 			_gold(game, result, "bank", 1)
 		if game.has_talisman("snow"):
 			game.snow += 1
 			result.fired.append("snow")
-	if game.has_talisman("humble") and result.player_total <= 17:
+	if game.has_talisman("humble") and out.total <= 17:
 		_gold(game, result, "humble", 2)
 	var sevens := 0
 	for card in cards:
@@ -73,18 +73,18 @@ static func after_win(game: GameState, result: GameState.RoundResult) -> void:
 
 
 ## Последствия проигрыша. Ставка к этому моменту уже списана.
-static func after_loss(game: GameState, result: GameState.RoundResult) -> void:
+static func after_loss(game: GameState, hand: GameState.Hand, out: GameState.HandResult, result: GameState.RoundResult) -> void:
 	if game.has_talisman("allin") and game.hands_left == 0:
-		var extra := mini(game.hand_bet, game.chips)
+		var extra := mini(hand.bet, game.chips)
 		game.chips -= extra
-		result.amount -= extra
+		out.amount -= extra
 		result.fired.append("allin")
 	if game.has_talisman("policy"):
-		var back := floori(game.hand_bet / 2.0)
+		var back := floori(hand.bet / 2.0)
 		game.chips += back
-		result.amount += back
+		out.amount += back
 		result.fired.append("policy")
-	if game.has_talisman("consol") and result.outcome == GameState.Outcome.BUST:
+	if game.has_talisman("consol") and out.outcome == GameState.Outcome.BUST:
 		_gold(game, result, "consol", 1)
 
 
@@ -129,6 +129,9 @@ static func _paint(game: GameState, result: GameState.RoundResult) -> void:
 	for card in game.deck:
 		if card.suit != target:
 			pool.append(card)
+	# Карта, спрятанная в рукаве, не перекрашивается.
+	if game.sleeve_card:
+		Blackjack.erase_match(pool, game.sleeve_card)
 	if pool.is_empty():
 		return
 	var painted: Blackjack.Card = pool.pick_random()

@@ -6,12 +6,13 @@ extends RefCounted
 
 ## Платит все сработавшие доп. ставки и записывает их в result.side_payouts.
 static func pay(game: GameState, result: GameState.RoundResult) -> void:
-	var won := result.outcome == GameState.Outcome.WIN
+	var won := result.wins > 0
+	var share := float(result.wins) / result.hands.size()
 	for id in game.side_bets:
 		# Без победы платит только «Страховка».
 		if not won and id != "insur":
 			continue
-		var rate := multiplier(game, id)
+		var rate := _charlie(game, result) if id == "charlie" else multiplier(game, id)
 		if rate == 0.0:
 			continue
 		var echoed := game.has_talisman("echo") and not game.echo_used
@@ -19,9 +20,9 @@ static func pay(game: GameState, result: GameState.RoundResult) -> void:
 			rate *= 2.0
 			game.echo_used = true
 			result.fired.append("echo")
-		# Прибавки руки усиливают и доп. ставку.
-		var hand_bonus := result.multiplier - 1.0 if won else 0.0
-		var amount := roundi(game.base_bet * (rate + hand_bonus))
+		# Прибавки первой выигравшей руки усиливают и доп. ставку; после сплита платит доля побед.
+		var hand_bonus := result.first_win_multiplier - 1.0 if won else 0.0
+		var amount := roundi(game.base_bet * (rate + hand_bonus) * (1.0 if id == "insur" else share))
 		game.chips += amount
 		result.fired.append(id)
 		result.side_payouts.append({"id": id, "amount": amount, "echo": echoed})
@@ -80,8 +81,15 @@ static func multiplier(game: GameState, id: String) -> float:
 				return {3: 1.0, 4: 1.0, 5: 2.0, 6: 4.0}.get(game.dealer_cards.size(), 10.0)
 		"insur":
 			return 3.0 if game.dealer_had_blackjack else 0.0
-		"charlie":
-			return 8.0 if game.player_cards.size() >= 5 and game.player_total() <= Blackjack.LIMIT else 0.0
+	return 0.0
+
+
+## Пять карт без перебора в выигравшей руке; стрит выше лимита не считается.
+static func _charlie(game: GameState, result: GameState.RoundResult) -> float:
+	for i in game.hands.size():
+		var out := result.hands[i]
+		if out.outcome == GameState.Outcome.WIN and game.hands[i].cards.size() >= 5 and out.total <= Blackjack.LIMIT:
+			return 8.0
 	return 0.0
 
 
@@ -100,6 +108,9 @@ static func _sevens(game: GameState, a: Blackjack.Card, b: Blackjack.Card) -> fl
 		return 0.0
 	if b.rank != 7:
 		return 3.0
-	if game.player_cards.size() > 2 and game.player_cards[2].rank == 7:
-		return 200.0 if a.suit == b.suit and b.suit == game.player_cards[2].suit else 50.0
+	# Третья семёрка — первая карта, добранная в первую руку.
+	var hand := game.hands[0]
+	var third := 1 if hand.from_split else 2
+	if hand.cards.size() > third and hand.cards[third].rank == 7:
+		return 200.0 if a.suit == b.suit and b.suit == hand.cards[third].suit else 50.0
 	return 20.0 if a.suit == b.suit else 10.0

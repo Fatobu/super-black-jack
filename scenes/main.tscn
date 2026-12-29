@@ -347,14 +347,30 @@ transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
 mesh = SubResource("box_9")
 surface_material_override/0 = SubResource("mat_zone")
 
-[node name="Cards" type="Node3D" parent="Table/PlayerZone"]
+[node name="Hand1" type="Node3D" parent="Table/PlayerZone"]
 
-[node name="Info" type="Label3D" parent="Table/PlayerZone"]
+[node name="Cards" type="Node3D" parent="Table/PlayerZone/Hand1"]
+
+[node name="Info" type="Label3D" parent="Table/PlayerZone/Hand1"]
 transform = Transform3D(1, 0, 0, 0, 0.76604, 0.64279, 0, -0.64279, 0.76604, 0, 0.1, -0.6)
 pixel_size = 0.0025
 modulate = Color(0.9373, 0.902, 0.8235, 1)
 outline_modulate = Color(0.03, 0.02, 0.04, 1)
 text = "ТВОИ КАРТЫ"
+font_size = 48
+outline_size = 16
+
+[node name="Hand2" type="Node3D" parent="Table/PlayerZone"]
+visible = false
+
+[node name="Cards" type="Node3D" parent="Table/PlayerZone/Hand2"]
+
+[node name="Info" type="Label3D" parent="Table/PlayerZone/Hand2"]
+transform = Transform3D(1, 0, 0, 0, 0.76604, 0.64279, 0, -0.64279, 0.76604, 0, 0.1, -0.6)
+pixel_size = 0.0025
+modulate = Color(0.9373, 0.902, 0.8235, 1)
+outline_modulate = Color(0.03, 0.02, 0.04, 1)
+text = ""
 font_size = 48
 outline_size = 16
 
@@ -897,6 +913,67 @@ custom_minimum_size = Vector2(130, 44)
 layout_mode = 2
 text = "Лавка"
 
+[node name="Situational" type="VBoxContainer" parent="UI/Root"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -176.0
+offset_top = 84.0
+offset_right = -16.0
+offset_bottom = 84.0
+grow_horizontal = 0
+theme_override_constants/separation = 8
+
+[node name="SplitButton" type="Button" parent="UI/Root/Situational"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 44)
+visible = false
+layout_mode = 2
+text = "Сплит"
+
+[node name="CutButton" type="Button" parent="UI/Root/Situational"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 44)
+visible = false
+layout_mode = 2
+text = "Ножницы"
+
+[node name="SwapButton" type="Button" parent="UI/Root/Situational"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 44)
+visible = false
+layout_mode = 2
+text = "Подмена"
+
+[node name="SleeveButton" type="Button" parent="UI/Root/Situational"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 44)
+visible = false
+layout_mode = 2
+text = "В рукав"
+
+[node name="PullButton" type="Button" parent="UI/Root/Situational"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 44)
+visible = false
+layout_mode = 2
+text = "Из рукава"
+
+[node name="PeekButton" type="Button" parent="UI/Root/Situational"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 44)
+visible = false
+layout_mode = 2
+text = "Зеркальце"
+
+[node name="SprayButton" type="Button" parent="UI/Root/Situational"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 44)
+visible = false
+layout_mode = 2
+text = "Баллончик"
+
 [node name="TalismanInfo" type="PanelContainer" parent="UI/Root"]
 unique_name_in_owner = true
 visible = false
@@ -966,6 +1043,11 @@ custom_minimum_size = Vector2(560, 0)
 layout_mode = 2
 horizontal_alignment = 1
 autowrap_mode = 2
+
+[node name="Cards" type="VBoxContainer" parent="UI/Root/Plaques/Center/Panel/Box"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
 
 [node name="Goods" type="HBoxContainer" parent="UI/Root/Plaques/Center/Panel/Box"]
 layout_mode = 2

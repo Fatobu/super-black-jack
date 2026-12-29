@@ -11,6 +11,7 @@ class Card extends RefCounted:
 	var rank: int  # 1 — туз, 11..13 — J, Q, K
 	var suit: int  # индекс в SUITS
 	var golden := false
+	var cut_value := -1  # после «Ножниц» карта стоит столько, ранг не меняется
 
 	func _init(p_rank: int, p_suit: int) -> void:
 		rank = p_rank
@@ -19,7 +20,12 @@ class Card extends RefCounted:
 	func is_red() -> bool:
 		return suit == 1 or suit == 2
 
+	func is_cut() -> bool:
+		return cut_value >= 0
+
 	func value() -> int:
+		if is_cut():
+			return cut_value
 		return 11 if rank == 1 else mini(rank, 10)
 
 	func copy() -> Card:
@@ -43,7 +49,7 @@ static func total(cards: Array[Card], rubber := false) -> int:
 	var aces := 0
 	for card in cards:
 		sum += card.value()
-		aces += int(card.rank == 1)
+		aces += int(card.rank == 1 and not card.is_cut())
 	while sum > LIMIT and aces > 0 and not (rubber and sum == 22):
 		sum -= 10
 		aces -= 1
@@ -52,3 +58,38 @@ static func total(cards: Array[Card], rubber := false) -> int:
 
 static func is_blackjack(cards: Array[Card]) -> bool:
 	return cards.size() == 2 and cards[0].value() + cards[1].value() == LIMIT
+
+
+## Убирает из стопки одну карту того же ранга и масти.
+static func erase_match(cards: Array[Card], like: Card) -> void:
+	for i in cards.size():
+		if cards[i].rank == like.rank and cards[i].suit == like.suit:
+			cards.remove_at(i)
+			return
+
+
+## Все карты руки подряд, от трёх; туз снизу или сверху, без перехода K-A-2.
+static func is_straight(cards: Array[Card]) -> bool:
+	return cards.size() >= 3 and (_is_run(cards, 1) or _is_run(cards, 14))
+
+
+static func _is_run(cards: Array[Card], ace: int) -> bool:
+	var ranks: Array[int] = []
+	for card in cards:
+		var rank := ace if card.rank == 1 else card.rank
+		if ranks.has(rank):
+			return false
+		ranks.append(rank)
+	return ranks.max() - ranks.min() == ranks.size() - 1
+
+
+## Прибавка к множителю: 3 карты +1, 4 +9, 5 +50, дальше ×5 за карту.
+static func straight_bonus(length: int) -> float:
+	match length:
+		0, 1, 2:
+			return 0.0
+		3:
+			return 1.0
+		4:
+			return 9.0
+	return 50.0 * pow(5, length - 5)

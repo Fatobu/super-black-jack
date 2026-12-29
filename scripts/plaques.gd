@@ -3,9 +3,12 @@ extends Control
 ## Только показывает GameState и вызывает его методы; заменяется 3D-сценами без правки логики.
 
 var game: GameState
+var spraying := false
+var picked: Array[Blackjack.Card] = []  # карты под «Баллончик»
 
 @onready var title: Label = $Center/Panel/Box/Title
 @onready var body: Label = $Center/Panel/Box/Body
+@onready var cards: VBoxContainer = $Center/Panel/Box/Cards
 @onready var goods: HBoxContainer = $Center/Panel/Box/Goods
 @onready var owned_title: Label = $Center/Panel/Box/OwnedTitle
 @onready var owned: HBoxContainer = $Center/Panel/Box/Owned
@@ -15,12 +18,15 @@ var game: GameState
 
 
 func refresh() -> void:
-	for box: Container in [goods, owned, owned_bets, buttons]:
+	for box: Container in [cards, goods, owned, owned_bets, buttons]:
 		for child in box.get_children():
 			box.remove_child(child)
 			child.queue_free()
 	visible = true
-	if game.shop_is_open:
+	spraying = spraying and game.can_spray()
+	if spraying:
+		_show_spray()
+	elif game.shop_is_open:
 		_show_shop()
 	elif game.phase == GameState.Phase.CALL:
 		_show_call()
@@ -28,6 +34,7 @@ func refresh() -> void:
 		_show_end()
 	else:
 		visible = false
+	cards.visible = cards.get_child_count() > 0
 	goods.visible = goods.get_child_count() > 0
 	owned.visible = owned.get_child_count() > 0
 	owned_title.visible = game.shop_is_open
@@ -48,6 +55,55 @@ func _show_call() -> void:
 		reward, call["line"], game.call_night(), GameData.NIGHTS,
 		GameData.fmt(terms.x), GameData.fmt(terms.y), GameData.HANDS_PER_NIGHT]
 	_button("Следующая ночь" if game.night_closed else "Сесть за стол", game.end_night_call)
+
+
+func open_spray() -> void:
+	picked.clear()
+	spraying = true
+	refresh()
+
+
+func _show_spray() -> void:
+	title.text = "Баллончик"
+	body.text = "Выбери до %d карт колоды и новую масть. Выбрано: %d. Карт в колоде: %d." % [
+		GameData.SPRAY_CARDS, picked.size(), game.deck.size()]
+	for suit in Blackjack.SUITS.size():
+		var row := HFlowContainer.new()
+		row.alignment = FlowContainer.ALIGNMENT_CENTER
+		row.custom_minimum_size.x = 860
+		cards.add_child(row)
+		var in_suit := game.deck.filter(func(card: Blackjack.Card) -> bool: return card.suit == suit)
+		in_suit.sort_custom(func(a: Blackjack.Card, b: Blackjack.Card) -> bool: return a.rank < b.rank)
+		for card: Blackjack.Card in in_suit:
+			var button := _make_button(card.title(), _toggle_pick.bind(card))
+			button.toggle_mode = true
+			button.set_pressed_no_signal(card in picked)
+			button.disabled = picked.size() >= GameData.SPRAY_CARDS and not card in picked
+			button.custom_minimum_size.x = 50
+			if card.is_red():
+				button.add_theme_color_override("font_color", Color("ff8b7a"))
+			row.add_child(button)
+	for suit in Blackjack.SUITS.size():
+		_button("В %s" % Blackjack.SUITS[suit], _spray_to.bind(suit), not picked.is_empty())
+	_button("Закрыть", _close_spray)
+
+
+func _toggle_pick(card: Blackjack.Card) -> void:
+	if card in picked:
+		picked.erase(card)
+	else:
+		picked.append(card)
+	refresh()
+
+
+func _spray_to(suit: int) -> void:
+	spraying = false
+	game.spray(picked, suit)
+
+
+func _close_spray() -> void:
+	spraying = false
+	refresh()
 
 
 func _show_shop() -> void:
