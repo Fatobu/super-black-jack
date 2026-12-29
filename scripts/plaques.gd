@@ -39,20 +39,20 @@ func refresh() -> void:
 
 func _show_call() -> void:
 	var call := game.current_call()
+	var terms := game.call_terms()
 	title.text = "Звонит телефон… %s" % call["caller"]
-	body.text = "«%s»\n\nНочь %d из %d. Квота: %s. Мин. ставка: %s. Раздач: %d." % [
-		call["line"], game.night, GameData.NIGHTS,
-		GameData.fmt(game.quota), GameData.fmt(game.min_bet), game.hands_left]
-	_button("Сесть за стол", game.end_night_call)
+	var reward := ""
+	if game.night_closed:
+		reward = "Ночь %d пройдена: +%d зол., всего %d.\n\n" % [game.night, game.night_reward, game.gold]
+	body.text = "%s«%s»\n\nНочь %d из %d. Квота: %s. Мин. ставка: %s. Раздач: %d." % [
+		reward, call["line"], game.call_night(), GameData.NIGHTS,
+		GameData.fmt(terms.x), GameData.fmt(terms.y), GameData.HANDS_PER_NIGHT]
+	_button("Следующая ночь" if game.night_closed else "Сесть за стол", game.end_night_call)
 
 
 func _show_shop() -> void:
-	var between_nights := game.phase == GameState.Phase.SHOP
 	title.text = "Лавка · %d зол." % game.gold
 	body.text = "Купить и продать можно только между раздачами."
-	if between_nights:
-		body.text = "Ночь %d пройдена, награда: %d зол. Фишки остаются у тебя: %s." % [
-			game.night, game.night_reward, GameData.fmt(game.chips)]
 	for i in game.shop_items.size():
 		_good(i)
 
@@ -62,7 +62,7 @@ func _show_shop() -> void:
 	_fill_owned(owned_bets, game.side_bets)
 
 	_button("Обновить товары (%s фишек)" % GameData.fmt(game.reroll_cost()), game.reroll, game.can_reroll())
-	_button("Следующая ночь" if between_nights else "Закрыть", game.close_shop)
+	_button("Закрыть", game.close_shop)
 
 
 func _fill_owned(box: HBoxContainer, ids: Array[String]) -> void:

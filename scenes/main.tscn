@@ -241,14 +241,6 @@ size = Vector3(0.42, 0.02, 0.36)
 albedo_color = Color(0.9098, 0.851, 0.6902, 1)
 roughness = 0.9
 
-[sub_resource type="StandardMaterial3D" id="mat_locked"]
-albedo_color = Color(0.1098, 0.07843, 0.1255, 1)
-roughness = 1
-
-[sub_resource type="StandardMaterial3D" id="mat_locked_line"]
-albedo_color = Color(0.3569, 0.2902, 0.3333, 1)
-roughness = 0.9
-
 [sub_resource type="BoxMesh" id="bet_edge"]
 size = Vector3(1.04, 0.004, 0.46)
 
@@ -1009,7 +1001,7 @@ alignment = 1
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0, 1.77)
 
 [node name="Slot1" type="Node3D" parent="Table/SideBets"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -1.65, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -1.1, 0, 0)
 
 [node name="Empty" type="Node3D" parent="Table/SideBets/Slot1"]
 
@@ -1028,30 +1020,6 @@ transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
 pixel_size = 0.0025
 modulate = Color(0.6627, 0.7882, 0.7255, 1)
 text = "ДОП. СТАВКА\nпусто"
-font_size = 38
-outline_size = 0
-line_spacing = -10.0
-autowrap_mode = 2
-width = 370.0
-
-[node name="Locked" type="Node3D" parent="Table/SideBets/Slot1"]
-visible = false
-
-[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot1/Locked"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
-mesh = SubResource("bet_edge")
-surface_material_override/0 = SubResource("mat_locked_line")
-
-[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot1/Locked"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
-mesh = SubResource("bet_surface")
-surface_material_override/0 = SubResource("mat_locked")
-
-[node name="Label" type="Label3D" parent="Table/SideBets/Slot1/Locked"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
-pixel_size = 0.0025
-modulate = Color(0.5412, 0.4667, 0.5176, 1)
-text = "ЗАКРЫТО\nПотайной карман"
 font_size = 38
 outline_size = 0
 line_spacing = -10.0
@@ -1084,7 +1052,7 @@ monitoring = false
 shape = SubResource("bet_shape")
 
 [node name="Slot2" type="Node3D" parent="Table/SideBets"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -0.55, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0, 0)
 
 [node name="Empty" type="Node3D" parent="Table/SideBets/Slot2"]
 
@@ -1103,30 +1071,6 @@ transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
 pixel_size = 0.0025
 modulate = Color(0.6627, 0.7882, 0.7255, 1)
 text = "ДОП. СТАВКА\nпусто"
-font_size = 38
-outline_size = 0
-line_spacing = -10.0
-autowrap_mode = 2
-width = 370.0
-
-[node name="Locked" type="Node3D" parent="Table/SideBets/Slot2"]
-visible = false
-
-[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot2/Locked"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
-mesh = SubResource("bet_edge")
-surface_material_override/0 = SubResource("mat_locked_line")
-
-[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot2/Locked"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
-mesh = SubResource("bet_surface")
-surface_material_override/0 = SubResource("mat_locked")
-
-[node name="Label" type="Label3D" parent="Table/SideBets/Slot2/Locked"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
-pixel_size = 0.0025
-modulate = Color(0.5412, 0.4667, 0.5176, 1)
-text = "ЗАКРЫТО\nПотайной карман"
 font_size = 38
 outline_size = 0
 line_spacing = -10.0
@@ -1159,7 +1103,7 @@ monitoring = false
 shape = SubResource("bet_shape")
 
 [node name="Slot3" type="Node3D" parent="Table/SideBets"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.55, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 1.1, 0, 0)
 
 [node name="Empty" type="Node3D" parent="Table/SideBets/Slot3"]
 
@@ -1178,30 +1122,6 @@ transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
 pixel_size = 0.0025
 modulate = Color(0.6627, 0.7882, 0.7255, 1)
 text = "ДОП. СТАВКА\nпусто"
-font_size = 38
-outline_size = 0
-line_spacing = -10.0
-autowrap_mode = 2
-width = 370.0
-
-[node name="Locked" type="Node3D" parent="Table/SideBets/Slot3"]
-visible = false
-
-[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot3/Locked"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
-mesh = SubResource("bet_edge")
-surface_material_override/0 = SubResource("mat_locked_line")
-
-[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot3/Locked"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
-mesh = SubResource("bet_surface")
-surface_material_override/0 = SubResource("mat_locked")
-
-[node name="Label" type="Label3D" parent="Table/SideBets/Slot3/Locked"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
-pixel_size = 0.0025
-modulate = Color(0.5412, 0.4667, 0.5176, 1)
-text = "ЗАКРЫТО\nПотайной карман"
 font_size = 38
 outline_size = 0
 line_spacing = -10.0
@@ -1235,9 +1155,9 @@ shape = SubResource("bet_shape")
 
 [node name="Slot4" type="Node3D" parent="Table/SideBets"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 1.65, 0, 0)
+visible = false
 
 [node name="Empty" type="Node3D" parent="Table/SideBets/Slot4"]
-visible = false
 
 [node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot4/Empty"]
 transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
@@ -1254,29 +1174,6 @@ transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
 pixel_size = 0.0025
 modulate = Color(0.6627, 0.7882, 0.7255, 1)
 text = "ДОП. СТАВКА\nпусто"
-font_size = 38
-outline_size = 0
-line_spacing = -10.0
-autowrap_mode = 2
-width = 370.0
-
-[node name="Locked" type="Node3D" parent="Table/SideBets/Slot4"]
-
-[node name="Border" type="MeshInstance3D" parent="Table/SideBets/Slot4/Locked"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.002, 0)
-mesh = SubResource("bet_edge")
-surface_material_override/0 = SubResource("mat_locked_line")
-
-[node name="Surface" type="MeshInstance3D" parent="Table/SideBets/Slot4/Locked"]
-transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, 0.003, 0)
-mesh = SubResource("bet_surface")
-surface_material_override/0 = SubResource("mat_locked")
-
-[node name="Label" type="Label3D" parent="Table/SideBets/Slot4/Locked"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.012, 0)
-pixel_size = 0.0025
-modulate = Color(0.5412, 0.4667, 0.5176, 1)
-text = "ЗАКРЫТО\nПотайной карман"
 font_size = 38
 outline_size = 0
 line_spacing = -10.0

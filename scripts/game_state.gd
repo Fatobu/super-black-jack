@@ -3,7 +3,7 @@ extends Node
 ## Состояние забега и все правила. Про сцену и UI ничего не знает:
 ## вид вызывает методы и слушает сигналы.
 ##
-## Ход ночи: CALL → BET ⇄ PLAY → SHOP → следующая ночь. Конец забега: WIN или OVER.
+## Ход ночи: BET ⇄ PLAY → CALL → следующая ночь; первая ночь тоже начинается со звонка. Конец забега: WIN или OVER.
 
 ## Что-то изменилось, пора перерисовать.
 signal changed
@@ -19,7 +19,7 @@ signal shop_opened
 signal shop_closed
 signal run_ended(won: bool)
 
-enum Phase { CALL, BET, PLAY, SHOP, WIN, OVER }
+enum Phase { CALL, BET, PLAY, WIN, OVER }
 enum Outcome { WIN, LOSE, BUST, PUSH }
 
 
@@ -67,6 +67,7 @@ var losses := 0
 var snow := 0
 var shop_items: Array[String] = []  # "" — товар куплен
 var night_reward := 0
+var night_closed := false  # квота взята, звонок ведёт в следующую ночь
 
 var _shoe: Array[Blackjack.Card] = []
 var _rope_used := false
@@ -95,11 +96,13 @@ func new_run() -> void:
 	losses = 0
 	snow = 0
 	shop_is_open = false
-	_roll_shop()
 	_start_night()
+	start_night_call()
 
 
 func _start_night() -> void:
+	phase = Phase.BET
+	night_closed = false
 	var terms := _night_terms(night, chips)
 	quota = terms.x
 	min_bet = terms.y
@@ -110,7 +113,7 @@ func _start_night() -> void:
 	player_cards.clear()
 	dealer_cards.clear()
 	_clamp_bet()
-	start_night_call()
+	_roll_shop()
 
 
 ## x — квота, y — минимальная ставка.
@@ -129,13 +132,26 @@ func start_night_call() -> void:
 	changed.emit()
 
 
+## Номер ночи, перед которой звонят.
+func call_night() -> int:
+	return night + 1 if night_closed else night
+
+
 func current_call() -> Dictionary:
-	return GameData.NIGHT_CALLS[night - 1]
+	return GameData.NIGHT_CALLS[call_night() - 1]
+
+
+## Условия ночи, перед которой звонят: x — квота, y — минимальная ставка.
+func call_terms() -> Vector2i:
+	return _night_terms(call_night(), chips)
 
 
 func end_night_call() -> void:
 	if phase != Phase.CALL:
 		return
+	if night_closed:
+		night += 1
+		_start_night()
 	phase = Phase.BET
 	night_call_ended.emit()
 	changed.emit()
@@ -145,7 +161,7 @@ func can_finish_night() -> bool:
 	return phase == Phase.BET and not shop_is_open and (chips >= quota or night_done)
 
 
-## Закрывает ночь: с квотой — награда и лавка, без неё — конец забега.
+## Закрывает ночь: с квотой — награда и звонок, без неё — конец забега.
 func finish_night() -> void:
 	if not can_finish_night():
 		return
@@ -157,9 +173,8 @@ func finish_night() -> void:
 		return
 	night_reward = 5 + hands_left + TalismanEffects.night_gold(self)
 	gold += night_reward
-	phase = Phase.SHOP
-	_roll_shop()
-	open_shop()
+	night_closed = true
+	start_night_call()
 
 
 # --- Ставка и раздача ---
@@ -345,9 +360,9 @@ func can_open_shop() -> bool:
 	return phase == Phase.BET and not shop_is_open
 
 
-## Открывается кнопкой между раздачами и сама после закрытой ночи.
+## Открывается только игроком, между раздачами.
 func open_shop() -> void:
-	if shop_is_open or not phase in [Phase.BET, Phase.SHOP]:
+	if not can_open_shop():
 		return
 	shop_is_open = true
 	shop_opened.emit()
@@ -359,11 +374,7 @@ func close_shop() -> void:
 		return
 	shop_is_open = false
 	shop_closed.emit()
-	if phase == Phase.SHOP:
-		night += 1
-		_start_night()
-	else:
-		changed.emit()
+	changed.emit()
 
 
 func price(id: String) -> int:
@@ -421,11 +432,7 @@ func can_reroll() -> bool:
 		return false
 	var cost := reroll_cost()
 	var left := chips - cost
-	var reserve := min_bet
-	if phase == Phase.SHOP:
-		reserve = _night_terms(night + 1, left).y
-	elif night_done:
-		reserve = quota
+	var reserve := quota if night_done else min_bet
 	return cost == 0 or left >= reserve
 
 

@@ -9,12 +9,14 @@ const FLAT := Vector3(-PI / 2.0, 0.0, 0.0)
 const FACE_COLOR := Color("f7f1e1")
 const BACK_COLOR := Color("6d2f4f")
 const DEALER_DELAY := 0.45
+const BET_SLOT_STEP := 1.1
 
 var showing_result := false  # идёт показ расчёта, кнопки заблокированы
 var shown_chips := 0
 var dealer_shown := 2
 var hole_open := false
 var pinned_slot := -1
+var shown_bet_slots := 0
 
 @onready var game: GameState = %Game
 @onready var plaques: Control = %Plaques
@@ -303,10 +305,26 @@ func _refresh_side_bets() -> void:
 	for i in bet_slots.size():
 		var filled := i < game.side_bets.size()
 		bet_slots[i].get_node("Card").visible = filled
-		bet_slots[i].get_node("Empty").visible = not filled and i < game.side_slots()
-		bet_slots[i].get_node("Locked").visible = i >= game.side_slots()
+		bet_slots[i].get_node("Empty").visible = not filled
 		if filled:
 			bet_slots[i].get_node("Card/Title").text = GameData.SIDE_BETS[game.side_bets[i]]["name"]
+	# Пока открыта лавка, ряд не трогаем: игрок увидит сдвиг, когда закроет её.
+	if shown_bet_slots != game.side_slots() and not game.shop_is_open:
+		_layout_bet_slots(game.side_slots())
+
+
+## Открытые слоты стоят рядом по центру стола, закрытых не видно.
+func _layout_bet_slots(count: int) -> void:
+	var animate := shown_bet_slots > 0
+	for i in bet_slots.size():
+		var slot: Node3D = bet_slots[i]
+		var x := (i - (count - 1) / 2.0) * BET_SLOT_STEP
+		if animate and slot.visible and i < count:
+			slot.create_tween().tween_property(slot, "position:x", x, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		else:
+			slot.position.x = x
+		slot.visible = i < count
+	shown_bet_slots = count
 
 
 ## Что рассказать о слоте. Пустой ответ — подсказки нет.
@@ -318,7 +336,7 @@ func _hint(index: int) -> Dictionary:
 		return GameData.item(game.side_bets[index])
 	if index < game.side_slots():
 		return {"name": "Свободный слот", "text": "Доп. ставки продаются в лавке. Срабатывают сами, фишек за раздачу не требуют."}
-	return {"name": "Слот закрыт", "text": "Его открывает талисман «Потайной карман»."}
+	return {}
 
 
 func _show_hint(index: int) -> void:
