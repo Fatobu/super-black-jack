@@ -7,6 +7,9 @@
 [ext_resource type="Shader" path="res://scripts/crt_screen.gdshader" id="5_crt"]
 [ext_resource type="Shader" path="res://scripts/segment_display.gdshader" id="6_segments"]
 
+[ext_resource type="Script" path="res://scripts/phone.gd" id="7_phone"]
+[ext_resource type="Script" path="res://scripts/call_dialog.gd" id="8_dialog"]
+
 [sub_resource type="FastNoiseLite" id="noise_wear"]
 noise_type = 3
 frequency = 0.035
@@ -449,6 +452,58 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.45, 0.16, 0.12, 1)
 
+[sub_resource type="StandardMaterial3D" id="mat_phone"]
+albedo_color = Color(0.3, 0.075, 0.06, 1)
+roughness = 0.45
+
+[sub_resource type="StandardMaterial3D" id="mat_phone_dark"]
+albedo_color = Color(0.09, 0.085, 0.08, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="mat_phone_lamp"]
+albedo_color = Color(0.25, 0.05, 0.03, 1)
+emission_enabled = true
+emission = Color(1, 0.2, 0.08, 1)
+emission_energy_multiplier = 0.0
+
+[sub_resource type="BoxMesh" id="phone_base"]
+size = Vector3(0.36, 0.09, 0.34)
+
+[sub_resource type="BoxMesh" id="phone_cradle"]
+size = Vector3(0.09, 0.07, 0.12)
+
+[sub_resource type="BoxMesh" id="phone_grip"]
+size = Vector3(0.3, 0.045, 0.07)
+
+[sub_resource type="BoxMesh" id="phone_cup"]
+size = Vector3(0.1, 0.07, 0.1)
+
+[sub_resource type="CylinderMesh" id="phone_dial"]
+top_radius = 0.075
+bottom_radius = 0.085
+height = 0.025
+radial_segments = 20
+rings = 1
+
+[sub_resource type="SphereMesh" id="phone_lamp"]
+radius = 0.02
+height = 0.04
+radial_segments = 12
+rings = 6
+
+[sub_resource type="BoxShape3D" id="phone_shape"]
+size = Vector3(0.44, 0.38, 0.42)
+
+[sub_resource type="StyleBoxFlat" id="ui_dialog"]
+content_margin_left = 24.0
+content_margin_top = 14.0
+content_margin_right = 24.0
+content_margin_bottom = 10.0
+bg_color = Color(0.02, 0.015, 0.025, 0.96)
+border_width_top = 3
+border_width_bottom = 3
+border_color = Color(0.72, 0.13, 0.2, 1)
+
 [node name="Room" type="Node3D"]
 script = ExtResource("1_room")
 
@@ -704,6 +759,79 @@ shadow_enabled = true
 spot_range = 12.0
 spot_attenuation = 0.6
 spot_angle = 32.0
+
+[node name="Phone" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.28, -1.22, -3.2)
+script = ExtResource("7_phone")
+
+[node name="phone_mesh_root" type="Node3D" parent="Phone"]
+transform = Transform3D(0.968912, 0, -0.247404, 0, 1, 0, 0.247404, 0, 0.968912, 0, 0, 0)
+
+[node name="Base" type="MeshInstance3D" parent="Phone/phone_mesh_root"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.045, 0)
+mesh = SubResource("phone_base")
+material_override = SubResource("mat_phone")
+
+[node name="CradleLeft" type="MeshInstance3D" parent="Phone/phone_mesh_root"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0.125, -0.06)
+mesh = SubResource("phone_cradle")
+material_override = SubResource("mat_phone")
+
+[node name="CradleRight" type="MeshInstance3D" parent="Phone/phone_mesh_root"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.125, -0.06)
+mesh = SubResource("phone_cradle")
+material_override = SubResource("mat_phone")
+
+[node name="Dial" type="MeshInstance3D" parent="Phone/phone_mesh_root"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0.08)
+mesh = SubResource("phone_dial")
+material_override = SubResource("mat_phone_dark")
+
+[node name="Lamp" type="MeshInstance3D" parent="Phone/phone_mesh_root"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.145, 0.1, 0.13)
+mesh = SubResource("phone_lamp")
+material_override = SubResource("mat_phone_lamp")
+
+[node name="Handset" type="Node3D" parent="Phone/phone_mesh_root"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.21, -0.06)
+
+[node name="Grip" type="MeshInstance3D" parent="Phone/phone_mesh_root/Handset"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+mesh = SubResource("phone_grip")
+material_override = SubResource("mat_phone")
+
+[node name="Ear" type="MeshInstance3D" parent="Phone/phone_mesh_root/Handset"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.14, 0, 0)
+mesh = SubResource("phone_cup")
+material_override = SubResource("mat_phone")
+
+[node name="Mouth" type="MeshInstance3D" parent="Phone/phone_mesh_root/Handset"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.14, 0, 0)
+mesh = SubResource("phone_cup")
+material_override = SubResource("mat_phone")
+
+[node name="phone_zone" type="Area3D" parent="Phone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.17, 0)
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Phone/phone_zone"]
+shape = SubResource("phone_shape")
+
+[node name="dialog_edge" type="Marker3D" parent="Phone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, 0.1, 0.1)
+
+[node name="PhoneGlow" type="OmniLight3D" parent="Phone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0.65, 0.5)
+light_color = Color(0.74, 0.86, 0.82, 1)
+light_energy = 0.35
+omni_range = 1.1
+
+[node name="RingLight" type="OmniLight3D" parent="Phone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 0.3, 0.25)
+light_color = Color(1, 0.2, 0.08, 1)
+light_energy = 1.2
+omni_range = 1.2
 
 [node name="Shop" type="Node3D" parent="."]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.1, 4.25)
@@ -1399,6 +1527,42 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 16
 horizontal_alignment = 1
+
+[node name="CallDialog" type="PanelContainer" parent="Hints/Root"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchor_top = 1.0
+anchor_bottom = 1.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("ui_dialog")
+script = ExtResource("8_dialog")
+
+[node name="Box" type="VBoxContainer" parent="Hints/Root/CallDialog"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Caller" type="Label" parent="Hints/Root/CallDialog/Box"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.36, 0.42, 1)
+theme_override_font_sizes/font_size = 20
+
+[node name="Line" type="Label" parent="Hints/Root/CallDialog/Box"]
+custom_minimum_size = Vector2(0, 74)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.92, 0.86, 1)
+theme_override_font_sizes/font_size = 25
+autowrap_mode = 2
+visible_characters_behavior = 1
+
+[node name="Next" type="Label" parent="Hints/Root/CallDialog/Box"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.66, 0.62, 1)
+theme_override_font_sizes/font_size = 14
+text = "дальше ›"
+horizontal_alignment = 2
 
 [node name="ItemInfo" type="PanelContainer" parent="Hints/Root"]
 unique_name_in_owner = true

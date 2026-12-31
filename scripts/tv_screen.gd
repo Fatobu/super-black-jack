@@ -19,6 +19,7 @@ var _hovered := false
 var _last_point := Vector2.ZERO
 
 @onready var screen: MeshInstance3D = $Screen
+@onready var glass: ShaderMaterial = screen.material_override
 @onready var view: SubViewport = $ScreenView
 @onready var game_view: Node3D = $ScreenView/Main
 @onready var case_root: Node3D = $tv_mesh_root
@@ -27,9 +28,12 @@ var _last_point := Vector2.ZERO
 
 
 func _ready() -> void:
-	var glass: ShaderMaterial = screen.material_override
 	glass.set_shader_parameter("picture", view.get_texture())
 	glass.set_shader_parameter("curvature", curvature)
+
+
+func _process(_delta: float) -> void:
+	glass.set_shader_parameter("glow", 1.0 - game_view.darkness)
 
 
 ## Рендерит экран с той чёткостью, с какой он виден вплотную.
@@ -39,8 +43,13 @@ func set_pixel_height(height: float) -> void:
 	redraw()  # после смены размера картинка пустая
 
 
-func freeze() -> void:
+## Игрок отвернулся: мышь ушла с экрана, но игра на нём ещё идёт.
+func release_mouse() -> void:
 	_set_hovered(false)
+
+
+func freeze() -> void:
+	release_mouse()
 	frozen = true
 	game_view.process_mode = Node.PROCESS_MODE_DISABLED
 	redraw()

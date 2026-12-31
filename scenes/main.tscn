@@ -282,6 +282,9 @@ transform = Transform3D(1, 0, 0, 0, 0.84339, 0.5373, 0, -0.5373, 0.84339, 0, 3, 
 current = true
 fov = 52.0
 
+[node name="DealerView" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.788011, 0.615661, 0, -0.615661, 0.788011, 0, 2.9, 3)
+
 [node name="TableLamp" type="SpotLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 5, 0.1)
 light_color = Color(1, 0.851, 0.6275, 1)
@@ -1136,6 +1139,42 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 16
 autowrap_mode = 2
 
+[node name="Blackout" type="Control" parent="UI/Root"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="ShutterTop" type="ColorRect" parent="UI/Root/Blackout"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_bottom = 1.0
+color = Color(0, 0, 0, 1)
+
+[node name="ShutterBottom" type="ColorRect" parent="UI/Root/Blackout"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -1.0
+color = Color(0, 0, 0, 1)
+
+[node name="Beam" type="ColorRect" parent="UI/Root/Blackout"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -2.0
+offset_bottom = 2.0
+mouse_filter = 2
+color = Color(0.85, 1, 0.94, 1)
+
 [node name="Plaques" type="Control" parent="UI/Root"]
 unique_name_in_owner = true
 visible = false
@@ -1192,6 +1231,13 @@ theme_override_constants/separation = 6
 layout_mode = 2
 theme_override_constants/separation = 10
 alignment = 1
+
+[node name="Terms" type="Label" parent="UI/Root/Plaques/Center/Panel/Box"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6627, 0.6078, 0.7412, 1)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
 
 [node name="OwnedTitle" type="Label" parent="UI/Root/Plaques/Center/Panel/Box"]
 layout_mode = 2

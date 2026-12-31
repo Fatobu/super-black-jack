@@ -22,7 +22,20 @@ const BACK_COLOR := Color("6d2f4f")
 const PICK_COLOR := Color("ffd45e")
 const CUT_NAME := "Ножницы"
 const SWAP_NAME := "Подмена"
-const DEALER_DELAY := 0.45
+# Темп вскрытия дилера и подсчёта, в секундах.
+const DEALER_DELAY := 0.4
+const FOCUS_TIME := 0.7
+const FOCUS_FOV := 46.0
+const FLIP_TIME := 0.5
+const SHORT_FLIP_TIME := 0.25  # раздача решена без дилера
+const FLIP_LIFT := 0.3
+const COUNT_STEPS := 16
+const COUNT_DELAY := 0.06
+const HURRY_SPEED := 5.0  # после клика показ идёт быстрее
+const BEAM_DOT := 0.006  # ширина полосы, сжатой в точку, в долях экрана
+const SHAKE := 0.03
+const SHAKE_TIME := 0.25
+const POWER_OFF_TIME := 1.6  # столько же отъезжает камера комнаты
 const BET_SLOT_STEP := 1.1
 
 var showing_result := false  # идёт показ расчёта, кнопки заблокированы
@@ -30,6 +43,10 @@ var shown_chips := 0
 var dealer_shown := 2
 var hole_open := false  # видна вторая карта дилера
 var dealer_extra: Blackjack.Card  # карта, которую дилер возьмёт и сбросит
+var dealer_closed: Blackjack.Card  # только что взята и ещё не перевёрнута
+var hurry := false  # игрок кликнул, чтобы не ждать
+var show_tween: Tween  # шаг показа, который сейчас идёт
+var darkness := 0.0  # насколько погасло стекло монитора: 0 — работает, 1 — чёрное
 var up_open := true  # видна первая, закрывает её бонус «Вслепую»
 var pinned_slot := -1
 var shown_bet_slots := 0
@@ -41,6 +58,9 @@ var card_action_name := ""
 @onready var game: GameState = %Game
 @onready var plaques: Control = %Plaques
 @onready var camera: Camera3D = $Camera3D
+@onready var camera_home := camera.transform
+@onready var camera_fov := camera.fov
+@onready var blackout: Control = %Blackout
 @onready var player_hands: Array[Node] = $Table/PlayerZone.find_children("Hand*", "Node3D", false)
 @onready var dealer_zone: Node3D = $Table/DealerZone/Cards
 @onready var deck_spot: Node3D = $Table/Deck
@@ -81,16 +101,32 @@ func _ready() -> void:
 	game.round_started.connect(_on_round_started)
 	game.card_dropped.connect(_on_card_dropped)
 	game.round_finished.connect(_on_round_finished)
-	game.night_call_started.connect(func(_call: Dictionary) -> void: _say("", ""))
-	game.night_call_ended.connect(func() -> void: _say(game.call_note, ""))
+	game.night_call_started.connect(_on_night_call_started)
+	game.night_call_ended.connect(_on_night_call_ended)
 	game.changed.connect(_on_changed)
 	plaques.game = game
+	plaques.new_run_pressed.connect(start_run)
+	start_run()
+
+
+## Забег начинается сразу за столом: звонок перед первой ночью пропускаем.
+func start_run() -> void:
 	game.new_run()
+	game.end_night_call()
 
 
 ## Комната отпускает игрока от экрана только между раздачами, когда итог уже показан.
 func can_leave_screen() -> bool:
 	return not showing_result and game.phase != GameState.Phase.PLAY
+
+
+func _input(event: InputEvent) -> void:
+	if not showing_result or not event.is_pressed() or event.is_echo():
+		return
+	if event is InputEventKey or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		hurry = true
+		if show_tween:
+			show_tween.set_speed_scale(HURRY_SPEED)
 
 
 func _on_changed() -> void:
@@ -220,6 +256,7 @@ func _refresh_totals() -> void:
 			info.modulate = Color("ff8b7a")
 	if up_open:
 		var seen := _dealer_cards() if hole_open else game.dealer_cards.slice(0, 1)
+		seen.erase(dealer_closed)
 		dealer_info.text = "ДИЛЕР: %d" % Blackjack.total(seen)
 	else:
 		dealer_info.text = "ДИЛЕР: ? + %d" % game.dealer_cards[1].value() if hole_open else "ДИЛЕР: ?"
@@ -323,37 +360,181 @@ func _on_card_dropped(card: Blackjack.Card) -> void:
 ## Деньги уже посчитаны; здесь только вскрытие дилера и показ итога.
 func _on_round_finished(result: GameState.RoundResult) -> void:
 	showing_result = true
+	hurry = false
 	shown_chips = result.chips_before
-	await get_tree().create_timer(DEALER_DELAY).timeout
-	hole_open = true
-	up_open = true
-	_refresh()
+	await _pause(DEALER_DELAY)
+	var tense := _is_tense(result)
+	if tense:
+		await _move_camera($DealerView.transform, FOCUS_FOV)
+	var flip_time := FLIP_TIME if tense else SHORT_FLIP_TIME
+	if not up_open:
+		await _flip(dealer_zone.get_child(0), flip_time)
+		up_open = true
+		_refresh()
+	if not hole_open:
+		await _flip(dealer_zone.get_child(1), flip_time)
+		hole_open = true
+		_refresh()
+	if tense:
+		await _pause(DEALER_DELAY)
 	if result.dealer_dropped:
 		await _show_dealer_cards(result.dealer_dropped_at)
 		await _show_dealer_drop(result.dealer_dropped)
 	await _show_dealer_cards(game.dealer_cards.size())
-	await get_tree().create_timer(DEALER_DELAY).timeout
+	if tense:
+		await _move_camera(camera_home, camera_fov)
+	await _show_result(result)
 	showing_result = false
-	_show_result(result)
 	_refresh()
+
+
+## Ждёт ли игрок карт дилера. После перебора и блэкджека вскрытие короткое.
+func _is_tense(result: GameState.RoundResult) -> bool:
+	if game.dealer_cards.size() > 2 or result.dealer_dropped:
+		return true
+	return not game.dealer_had_blackjack and result.hands.any(
+		func(out: GameState.HandResult) -> bool: return out.total <= game.limit() and not out.blackjack)
 
 
 func _show_dealer_cards(count: int) -> void:
 	while dealer_shown < count:
-		await get_tree().create_timer(DEALER_DELAY).timeout
+		dealer_closed = game.dealer_cards[dealer_shown]
 		dealer_shown += 1
-		_refresh()
+		await _open_drawn_card()
 
 
 ## «Крупье с тросом»: карта ложится, дилер перебирает и убирает её.
 func _show_dealer_drop(card: Blackjack.Card) -> void:
-	await get_tree().create_timer(DEALER_DELAY).timeout
 	dealer_extra = card
-	_refresh()
-	await get_tree().create_timer(DEALER_DELAY * 2.0).timeout
+	dealer_closed = card
+	await _open_drawn_card()
+	await _pause(DEALER_DELAY)
 	_say("Дилер сбросил %s" % card.title(), "", Color("ff8b7a"))
 	dealer_extra = null
 	_refresh()
+	await _pause(DEALER_DELAY)
+
+
+## Новая карта дилера ложится рубашкой вверх и только потом переворачивается.
+func _open_drawn_card() -> void:
+	_refresh()
+	await _pause(DEALER_DELAY)
+	await _flip(dealer_zone.get_child(-1), FLIP_TIME)
+	dealer_closed = null
+	_refresh()
+	await _pause(DEALER_DELAY)
+
+
+# --- Темп показа ---
+
+## Все шаги показа идут через эту функцию, поэтому клик ускоряет любой из них.
+func _play(tween: Tween) -> void:
+	show_tween = tween
+	if hurry:
+		tween.set_speed_scale(HURRY_SPEED)
+	await tween.finished
+
+
+func _pause(time: float) -> void:
+	var tween := create_tween()
+	tween.tween_interval(time)
+	await _play(tween)
+
+
+func _move_camera(target: Transform3D, fov: float) -> void:
+	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_parallel()
+	tween.tween_property(camera, "transform", target, FOCUS_TIME)
+	tween.tween_property(camera, "fov", fov, FOCUS_TIME)
+	await _play(tween)
+
+
+## Медленный переворот лицом вверх; в конце карта хлопает по столу.
+func _flip(node: Node3D, time: float) -> void:
+	var ground := node.position.y
+	var tween := create_tween().set_trans(Tween.TRANS_SINE)
+	tween.tween_property(node, "rotation:z", PI / 2.0, time / 2.0).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(node, "position:y", ground + FLIP_LIFT, time / 2.0).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func() -> void:
+		_turn(node, true)
+		node.rotation.z = -PI / 2.0)
+	tween.tween_property(node, "rotation:z", 0.0, time / 2.0).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(node, "position:y", ground, time / 2.0).set_ease(Tween.EASE_IN)
+	await _play(tween)
+	_shake()
+
+
+## Дрожит только стол: панели с цифрами остаются на месте.
+func _shake() -> void:
+	create_tween().tween_method(func(power: float) -> void:
+		camera.h_offset = randf_range(-power, power)
+		camera.v_offset = randf_range(-power, power), SHAKE, 0.0, SHAKE_TIME)
+
+
+## Фишки и выигрыш набегают шагами, на каждом шаге счётчик вспыхивает.
+func _count_up(result: GameState.RoundResult, net: int) -> void:
+	var gain := game.chips - result.chips_before
+	if gain == 0:
+		return
+	for step in range(1, COUNT_STEPS + 1):
+		var part := float(step) / COUNT_STEPS
+		shown_chips = result.chips_before + roundi(gain * part)
+		_refresh_hud()
+		if net > 0:
+			message.text = _result_title(result, roundi(net * part))
+		%ChipsLabel.modulate = Color("ffd45e") if step % 2 else Color.WHITE
+		await _pause(COUNT_DELAY)
+	%ChipsLabel.modulate = Color.WHITE
+
+
+# --- Экран гаснет на звонок и включается с новой ночью ---
+
+func _on_night_call_started(_call: Dictionary) -> void:
+	_say("", "")
+	if not game.night_closed:
+		return
+	_power_off()
+
+
+func _on_night_call_ended() -> void:
+	_say(game.call_note, "")
+	if blackout.visible:
+		_power_on()
+
+
+## Картинка схлопывается в полосу, полоса — в точку, точка гаснет.
+func _power_off() -> void:
+	_open_shutters(1.0)
+	_stretch_beam(1.0)
+	%Beam.modulate.a = 0.0
+	blackout.show()
+	var tween := blackout.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_method(_open_shutters, 1.0, 0.0, POWER_OFF_TIME * 0.5)
+	tween.parallel().tween_property(%Beam, "modulate:a", 1.0, POWER_OFF_TIME * 0.5)
+	tween.tween_method(_stretch_beam, 1.0, BEAM_DOT, POWER_OFF_TIME * 0.3).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(%Beam, "modulate:a", 0.0, POWER_OFF_TIME * 0.2)
+	tween.parallel().tween_property(self, "darkness", 1.0, POWER_OFF_TIME * 0.2)
+
+
+## Обратный путь: из точки в полосу, из полосы — картинка новой ночи.
+func _power_on() -> void:
+	darkness = 0.0
+	%Beam.modulate.a = 1.0
+	var tween := blackout.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_method(_stretch_beam, BEAM_DOT, 1.0, 0.25)
+	tween.tween_method(_open_shutters, 0.0, 1.0, 0.45)
+	tween.parallel().tween_property(%Beam, "modulate:a", 0.0, 0.3)
+	tween.tween_callback(blackout.hide)
+
+
+func _stretch_beam(part: float) -> void:
+	%Beam.anchor_left = 0.5 - part / 2.0
+	%Beam.anchor_right = 0.5 + part / 2.0
+
+
+## Чёрные створки: 0 — закрывают весь экран, 1 — разошлись к краям.
+func _open_shutters(part: float) -> void:
+	%ShutterTop.anchor_bottom = 0.5 - part / 2.0
+	%ShutterBottom.anchor_top = 0.5 + part / 2.0
 
 
 func _show_result(result: GameState.RoundResult) -> void:
@@ -377,13 +558,13 @@ func _show_result(result: GameState.RoundResult) -> void:
 	lines.append_array(_side_lines(result))
 	lines.append_array(result.notes)
 	_say(_result_title(result, net), " · ".join(lines), _result_color(result, net))
-
 	for i in game.talismans.size():
 		if game.talismans[i] in result.fired:
 			_hop(slots[i].get_node("Card"), 0.13)
 	for i in game.side_bets.size():
 		if game.side_bets[i] in result.fired:
 			_hop(bet_slots[i].get_node("Card"), 0.02)
+	await _count_up(result, net)
 
 
 func _result_title(result: GameState.RoundResult, net: int) -> String:
@@ -479,8 +660,10 @@ func _refresh_cards() -> void:
 		node.queue_free()
 	for zone in zones:
 		for i in zone.get_child_count():
-			var hidden := zone == dealer_zone and ((i == 0 and not up_open) or (i == 1 and not hole_open))
-			_turn(zone.get_child(i), not hidden)
+			var node: Node3D = zone.get_child(i)
+			var hidden: bool = zone == dealer_zone and ((i == 0 and not up_open) or (i == 1 and not hole_open) \
+					or node.get_meta("card") == dealer_closed)
+			_turn(node, not hidden)
 		if zone == dealer_zone:
 			_layout(zone, HAND_WIDTH)
 		else:

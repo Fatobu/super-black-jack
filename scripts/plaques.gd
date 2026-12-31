@@ -3,16 +3,24 @@ extends Control
 ## Покупка — на витрине в комнате (shop_wall.gd).
 ## Только показывает GameState и вызывает его методы; заменяется 3D-сценами без правки логики.
 
+signal new_run_pressed
+
+const CARD_SIZE := Vector2(272, 190)
+const CARDS_FADE := 0.6
+
 var game: GameState
 var first_choice: Button  # получает фокус на звонке, чтобы Enter не тратил золото
 var shop_outside := false  # игрок у витрины: плашка продажи на экране не нужна
+var call_outside := false  # телефон в комнате ещё не сняли: бонусов на экране нет
 var spraying := false
 var picked: Array[Blackjack.Card] = []  # карты под «Баллончик»
 
+@onready var center: Control = $Center
 @onready var title: Label = $Center/Panel/Box/Title
 @onready var body: Label = $Center/Panel/Box/Body
 @onready var cards: VBoxContainer = $Center/Panel/Box/Cards
 @onready var goods: HBoxContainer = $Center/Panel/Box/Goods
+@onready var terms: Label = $Center/Panel/Box/Terms
 @onready var owned_title: Label = $Center/Panel/Box/OwnedTitle
 @onready var owned: HBoxContainer = $Center/Panel/Box/Owned
 @onready var owned_bets_title: Label = $Center/Panel/Box/OwnedBetsTitle
@@ -27,6 +35,8 @@ func refresh() -> void:
 			box.remove_child(child)
 			child.queue_free()
 	visible = true
+	terms.text = ""
+	$Dim.visible = game.phase != GameState.Phase.CALL  # на звонке экран и так чёрный
 	spraying = spraying and game.can_spray()
 	var selling := game.shop_is_open and not shop_outside
 	if spraying:
@@ -35,12 +45,14 @@ func refresh() -> void:
 		_show_shop()
 	elif game.call_pick != "":
 		_show_pick()
-	elif game.phase == GameState.Phase.CALL:
+	elif game.phase == GameState.Phase.CALL and not call_outside:
 		_show_call()
 	elif game.phase in [GameState.Phase.WIN, GameState.Phase.OVER]:
 		_show_end()
 	else:
 		visible = false
+	body.visible = body.text != ""
+	terms.visible = terms.text != ""
 	cards.visible = cards.get_child_count() > 0
 	goods.visible = goods.get_child_count() > 0
 	owned.visible = owned.get_child_count() > 0
@@ -51,30 +63,41 @@ func refresh() -> void:
 		(first_choice if first_choice else buttons.get_child(-1) as Button).grab_focus()
 
 
+## Трубку сняли: на тёмном экране проступают бонусы.
+func open_call() -> void:
+	call_outside = false
+	refresh()
+	center.modulate.a = 0.0
+	center.create_tween().tween_property(center, "modulate:a", 1.0, CARDS_FADE)
+
+
+## Кто звонит и что говорит, показывает комната; здесь только выбор.
 func _show_call() -> void:
-	var call := game.current_call()
-	var terms := game.call_terms()
-	title.text = "Звонит телефон… %s" % call["caller"]
-	var reward := ""
-	if game.night_closed:
-		reward = "Ночь %d пройдена: +%d зол., всего %d." % [game.night, game.night_reward, game.gold]
-		if game.debt_paid > 0:
-			reward += " Долг %s списан." % GameData.fmt(game.debt_paid)
-		reward += "\n\n"
-	body.text = "%s«%s»\n\nНочь %d из %d. Квота: %s. Мин. ставка: %s. Раздач: %d." % [
-		reward, call["line"], game.call_night(), GameData.NIGHTS,
-		GameData.fmt(terms.x), GameData.fmt(terms.y), game.night_hands()]
-	if game.call_options.is_empty():
-		_button("Сесть за стол", game.end_night_call)
-		return
-	var boss_ahead := game.call_night() in GameData.BOSS_NIGHTS
-	body.text += "\n%sВыбери одно:" % ("За столом будет босс. " if boss_ahead else "")
+	title.text = "Выбери одно"
+	body.text = ""
 	for id in game.call_options:
-		var take := _card("бонус", game.call_title(id), GameData.CALL_BONUSES[id]["text"], "Взять", game.take_call.bind(id))
+		var card := _bonus_card(game.call_title(id), GameData.CALL_BONUSES[id]["text"], game.take_call.bind(id))
 		if not first_choice:
-			first_choice = take
+			first_choice = card
+	terms.text = _call_terms()
 	var caption := "Варианты уже заменены" if game.call_rerolled else "Другие варианты (%d зол.)" % GameData.CALL_REROLL_COST
 	_button(caption, game.reroll_call, game.can_reroll_call())
+
+
+## Мелкие строки под бонусами: условия следующей ночи и награда за прошлую.
+func _call_terms() -> String:
+	var next := game.call_terms()
+	var parts: Array[String] = [
+		"Ночь %d из %d" % [game.call_night(), GameData.NIGHTS],
+		"Квота: %s" % GameData.fmt(next.x),
+		"Мин. ставка: %s" % GameData.fmt(next.y),
+		"Раздач: %d" % game.night_hands()]
+	if game.call_night() in GameData.BOSS_NIGHTS:
+		parts.append("За столом будет босс")
+	var reward := "За прошлую ночь: +%d зол., всего %d" % [game.night_reward, game.gold]
+	if game.debt_paid > 0:
+		reward += " · Долг %s списан" % GameData.fmt(game.debt_paid)
+	return " · ".join(parts) + "\n" + reward
 
 
 ## Второй выбор после «Мастера» и «Алхимии».
@@ -167,27 +190,20 @@ func _fill_owned(box: HBoxContainer, ids: Array[String]) -> void:
 		box.add_child(button)
 
 
-func _card_box() -> VBoxContainer:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(212, 200)
-	goods.add_child(panel)
+## Карточка бонуса нажимается целиком.
+func _bonus_card(heading: String, text: String, action: Callable) -> Button:
+	var card := _make_button("", action)
+	card.custom_minimum_size = CARD_SIZE
+	goods.add_child(card)
 	var box := VBoxContainer.new()
-	panel.add_child(box)
-	return box
-
-
-## Карточка бонуса; возвращает её кнопку.
-func _card(kind: String, heading: String, text: String, caption: String, action: Callable, enabled := true) -> Button:
-	var box := _card_box()
-	box.add_child(_label(kind, 13, Color("a99bbd")))
-	box.add_child(_label(heading, 18, Color("ffd45e")))
-	var description := _label(text, 14, Color("efe6d2"))
-	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(description)
-	var button := _make_button(caption, action, enabled)
-	button.add_theme_font_size_override("font_size", 16)
-	box.add_child(button)
-	return button
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 10)
+	card.add_child(box)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+	box.add_child(_label(heading, 22, Color("ffd45e")))
+	box.add_child(_label(text, 16, Color("efe6d2")))
+	return card
 
 
 func _show_end() -> void:
@@ -195,7 +211,7 @@ func _show_end() -> void:
 	title.text = "Ты обыграл все восемь ночей" if won else "Забег окончен"
 	body.text = "Ночь %d из %d. Фишки: %s, квота: %s." % [
 		game.night, GameData.NIGHTS, GameData.fmt(game.chips), GameData.fmt(game.quota)]
-	_button("Новый забег", game.new_run)
+	_button("Новый забег", new_run_pressed.emit)
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:

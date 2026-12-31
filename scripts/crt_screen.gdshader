@@ -8,6 +8,7 @@ uniform float scan_lines = 288.0;
 uniform float scan_strength : hint_range(0.0, 1.0) = 0.14;
 uniform float vignette : hint_range(0.0, 1.0) = 0.25;
 uniform float corner_radius = 0.07;
+uniform float glow : hint_range(0.0, 1.0) = 1.0; // 0 — экран погас, задаёт tv_screen.gd
 
 void fragment() {
 	vec2 c = UV * 2.0 - 1.0;
@@ -20,7 +21,7 @@ void fragment() {
 	float seen = 1.0 - smoothstep(0.35, 0.6, fwidth(line));
 	color *= 1.0 - scan_strength * seen * (0.5 + 0.5 * cos(line * TAU));
 	color *= 1.0 - vignette * smoothstep(0.5, 1.5, dot(c, c));
-	color += vec3(0.0035, 0.005, 0.0045); // люминофор не бывает чёрным
+	color += vec3(0.0035, 0.005, 0.0045) * glow; // люминофор включённого экрана не бывает чёрным
 
 	vec2 side = vec2(4.0 / 3.0, 1.0);
 	vec2 q = abs(c) * side - side + corner_radius;

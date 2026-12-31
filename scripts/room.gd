@@ -3,6 +3,7 @@ extends Node3D
 ## Описание состояний — ROOM_AND_CAMERA.md.
 
 enum RoomState { IN_TV, PULLED_BACK, SHOP, EXIT_DOOR }
+enum CallStep { NONE, RINGING, TALKING }  # NONE — трубка лежит и молчит
 
 const VIEW_FOV := 45.0  # кадры маркеров рассчитаны на 4:3, шире видно только больше темноты
 const BASE_ASPECT := 4.0 / 3.0
@@ -10,14 +11,20 @@ const LEAN_TIME := 0.9
 const TURN_TIME := 1.1
 const EDGE := 0.1  # доля ширины окна, клик по которой поворачивает кресло
 const NOTICE_TIME := 1.6
+const DIALOG_LEFT := 0.05  # доля ширины окна
+const DIALOG_BOTTOM := 0.05  # доля высоты окна
+const DIALOG_GAP := 20.0
 
 var room_state := RoomState.IN_TV
+var call_step := CallStep.NONE
 var moving := false
 var _notice_id := 0
 
 @onready var camera: Camera3D = $Camera
 @onready var tv: Node3D = $Tv
 @onready var shop: Node3D = $Shop
+@onready var phone: Node3D = $Phone
+@onready var dialog: PanelContainer = %CallDialog
 @onready var game: GameState = tv.game_view.game
 @onready var markers := {
 	RoomState.IN_TV: $Markers/cam_in_tv,
@@ -31,10 +38,13 @@ func _ready() -> void:
 	shop.game = game
 	shop.hint_changed.connect(_show_item_info)
 	$Tv/screen_zone.input_event.connect(_on_screen_input)
+	phone.answered.connect(_answer_call)
+	game.night_call_started.connect(_on_night_call)
 	game.changed.connect(_on_game_changed)
 	get_viewport().size_changed.connect(_fit_window)
 	camera.global_transform = markers[RoomState.IN_TV].global_transform
 	tv.case_light = 0.0
+	phone.hide()
 	_fit_window()
 	_refresh_hints()
 
@@ -45,12 +55,17 @@ func _fit_window() -> void:
 	var squeeze := maxf(1.0, BASE_ASPECT / window.aspect())
 	camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(VIEW_FOV / 2.0)) * squeeze))
 	tv.set_pixel_height(get_window().size.y / squeeze)
+	if dialog.visible:
+		_place_dialog()
 
 
 func _input(event: InputEvent) -> void:
 	if moving:
 		if event is InputEventKey or event is InputEventMouseButton:
 			get_viewport().set_input_as_handled()
+		return
+	if call_step == CallStep.TALKING:
+		_on_talk_input(event)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and _on_key(event.physical_keycode):
 		get_viewport().set_input_as_handled()
@@ -89,7 +104,60 @@ func _on_screen_input(_camera: Node, event: InputEvent, _position: Vector3, _nor
 	if room_state != RoomState.PULLED_BACK or moving:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_lean_in()
+		if call_step == CallStep.RINGING:
+			_notice("Сначала ответь на звонок")
+		else:
+			_lean_in()
+
+
+# --- Звонок между ночами ---
+
+## Ночь закрыта: кресло само отъезжает от гаснущего экрана, и звонит телефон.
+func _on_night_call(_call: Dictionary) -> void:
+	if not game.night_closed:
+		return  # перед первой ночью не звонят
+	call_step = CallStep.RINGING
+	tv.game_view.plaques.call_outside = true
+	tv.release_mouse()
+	await _move_to(RoomState.PULLED_BACK, tv.game_view.POWER_OFF_TIME)  # в такт с гаснущим экраном
+	phone.ring()
+
+
+func _answer_call() -> void:
+	if room_state != RoomState.PULLED_BACK or moving or call_step != CallStep.RINGING:
+		return
+	call_step = CallStep.TALKING
+	_refresh_hints()
+	phone.lift()
+	tv.game_view.plaques.open_call()
+	var call := game.current_call()
+	dialog.play(call["caller"], call["line"])
+	_place_dialog()
+	await dialog.finished
+	phone.hang_up()
+	call_step = CallStep.NONE
+	_refresh_hints()
+
+
+## Во время разговора любое нажатие только листает реплики.
+func _on_talk_input(event: InputEvent) -> void:
+	if event is not InputEventKey and event is not InputEventMouseButton:
+		return
+	get_viewport().set_input_as_handled()
+	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
+	if event.is_pressed() and not event.is_echo() and (click or event is InputEventKey):
+		dialog.advance()
+
+
+## Плашка занимает низ окна слева от телефона, чтобы его не закрывать. Растёт вверх от нижнего края.
+func _place_dialog() -> void:
+	var window := get_viewport().get_visible_rect().size
+	var left := window.x * DIALOG_LEFT
+	var right := camera.unproject_position($Phone/dialog_edge.global_position).x - DIALOG_GAP
+	dialog.offset_left = left
+	dialog.offset_right = right
+	dialog.offset_bottom = -window.y * DIALOG_BOTTOM
+	dialog.offset_top = dialog.offset_bottom
 
 
 # --- Переходы ---
@@ -99,7 +167,10 @@ func _lean_back() -> void:
 		_notice("Сначала доиграй раздачу")
 		return
 	game.close_shop()  # плашка продажи не остаётся висеть на застывшем экране
-	tv.freeze()
+	if game.phase == GameState.Phase.CALL:
+		tv.release_mouse()  # экран с бонусами остаётся живым
+	else:
+		tv.freeze()
 	await _move_to(RoomState.PULLED_BACK, LEAN_TIME)
 
 
@@ -142,6 +213,7 @@ func _move_to(state: RoomState, time: float, side := 0) -> void:
 	tween.tween_method(func(t: float) -> void:
 		camera.global_position = from.lerp(marker.global_position, t)
 		tv.case_light = lerpf(light, target_light, t)
+		phone.visible = tv.case_light > 0.0
 		camera.global_rotation = angles + turn * t, 0.0, 1.0, time)
 	await tween.finished
 	camera.global_transform = marker.global_transform
@@ -159,12 +231,17 @@ func _on_game_changed() -> void:
 
 func _refresh_hints() -> void:
 	_notice_id += 1
-	var turning := not moving and room_state in [RoomState.PULLED_BACK, RoomState.SHOP]
+	var turning := not moving and call_step != CallStep.TALKING and room_state in [RoomState.PULLED_BACK, RoomState.SHOP]
 	%EdgeLeft.visible = turning
 	%EdgeRight.visible = turning
 	%HintLabel.visible = turning
 	if room_state == RoomState.PULLED_BACK:
-		%HintLabel.text = "Клик по экрану — к столу   ·   A / D — к лавке"
+		if call_step == CallStep.RINGING:
+			%HintLabel.text = "Клик по телефону — ответить   ·   A / D — к лавке"
+		elif game.phase == GameState.Phase.CALL:
+			%HintLabel.text = "Клик по экрану — выбрать бонус   ·   A / D — к лавке"
+		else:
+			%HintLabel.text = "Клик по экрану — к столу   ·   A / D — к лавке"
 	elif room_state == RoomState.SHOP:
 		%HintLabel.text = "Золотых: %d   ·   Фишек: %s   ·   A / D — отвернуться" % [game.gold, GameData.fmt(game.chips)]
 
