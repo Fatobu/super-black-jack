@@ -1,9 +1,11 @@
 extends Control
-## MVP-плашки поверх стола: звонок, лавка, итог забега.
+## MVP-плашки поверх стола: звонок, продажа своих вещей, итог забега.
+## Покупка — на витрине в комнате (shop_wall.gd).
 ## Только показывает GameState и вызывает его методы; заменяется 3D-сценами без правки логики.
 
 var game: GameState
 var first_choice: Button  # получает фокус на звонке, чтобы Enter не тратил золото
+var shop_outside := false  # игрок у витрины: плашка продажи на экране не нужна
 var spraying := false
 var picked: Array[Blackjack.Card] = []  # карты под «Баллончик»
 
@@ -26,9 +28,10 @@ func refresh() -> void:
 			child.queue_free()
 	visible = true
 	spraying = spraying and game.can_spray()
+	var selling := game.shop_is_open and not shop_outside
 	if spraying:
 		_show_spray()
-	elif game.shop_is_open:
+	elif selling:
 		_show_shop()
 	elif game.call_pick != "":
 		_show_pick()
@@ -41,9 +44,9 @@ func refresh() -> void:
 	cards.visible = cards.get_child_count() > 0
 	goods.visible = goods.get_child_count() > 0
 	owned.visible = owned.get_child_count() > 0
-	owned_title.visible = game.shop_is_open
+	owned_title.visible = selling
 	owned_bets.visible = owned_bets.get_child_count() > 0
-	owned_bets_title.visible = game.shop_is_open
+	owned_bets_title.visible = selling
 	if visible:
 		(first_choice if first_choice else buttons.get_child(-1) as Button).grab_focus()
 
@@ -146,16 +149,12 @@ func _close_spray() -> void:
 
 func _show_shop() -> void:
 	title.text = "Лавка · %d зол." % game.gold
-	body.text = "Купить и продать можно только между раздачами."
-	for i in game.shop_items.size():
-		_good(i)
-
+	body.text = "Здесь можно продать свои вещи. Новые товары — на витрине за спиной: отойди от экрана (Esc или S) и повернись (A или D)."
 	owned_title.text = "Твои талисманы: %d / %d" % [game.talismans.size(), game.talisman_slots()]
 	_fill_owned(owned, game.talismans)
 	owned_bets_title.text = "Твои доп. ставки: %d / %d" % [game.side_bets.size(), game.side_slots()]
 	_fill_owned(owned_bets, game.side_bets)
 
-	_button("Обновить товары (%s фишек)" % GameData.fmt(game.reroll_cost()), game.reroll, game.can_reroll())
 	_button("Закрыть", game.close_shop)
 
 
@@ -168,19 +167,6 @@ func _fill_owned(box: HBoxContainer, ids: Array[String]) -> void:
 		box.add_child(button)
 
 
-func _good(index: int) -> void:
-	var id := game.shop_items[index]
-	if id == "":
-		var box := _card_box()
-		box.alignment = BoxContainer.ALIGNMENT_CENTER
-		box.add_child(_label("куплено", 16, Color("a99bbd")))
-		return
-	var data := GameData.item(id)
-	var kind := "доп. ставка" if GameData.is_side_bet(id) else "талисман"
-	var caption := "Купить за %d зол." % game.price(id) if game.has_room(id) else "Нет места"
-	_card(kind, data["name"], data["text"], caption, game.buy.bind(index), game.can_buy(index))
-
-
 func _card_box() -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(212, 200)
@@ -190,7 +176,7 @@ func _card_box() -> VBoxContainer:
 	return box
 
 
-## Карточка товара или бонуса; возвращает её кнопку.
+## Карточка бонуса; возвращает её кнопку.
 func _card(kind: String, heading: String, text: String, caption: String, action: Callable, enabled := true) -> Button:
 	var box := _card_box()
 	box.add_child(_label(kind, 13, Color("a99bbd")))

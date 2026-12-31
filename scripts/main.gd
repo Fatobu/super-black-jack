@@ -88,6 +88,11 @@ func _ready() -> void:
 	game.new_run()
 
 
+## Комната отпускает игрока от экрана только между раздачами, когда итог уже показан.
+func can_leave_screen() -> bool:
+	return not showing_result and game.phase != GameState.Phase.PLAY
+
+
 func _on_changed() -> void:
 	card_action_name = ""
 	_refresh()
